@@ -129,7 +129,7 @@ func _physics_process(delta: float) -> void:
         var chase := player.global_position - tb_node.global_position
         chase.y = 0.0
         if chase.length() > 0.1:
-            tb_node.global_position += chase.normalized() * (1.7 if not mask_worn else 0.8) * delta
+            tb_node.global_position += chase.normalized() * (6.8 if not mask_worn else 3.2) * delta
         if tb_node.global_position.distance_to(player.global_position) < 1.35:
             _set_phase(Phase.DEAD)
     if look_delta.length() > 0.0:
@@ -209,7 +209,8 @@ func _make_ui() -> void:
     joystick_base.add_child(joystick_knob)
     joystick_base.visible = false
     run_button = _add_button("БЕГ", Vector2(24, 440), Vector2(100, 46), _toggle_run)
-    jump_button = _add_button("ПРЫЖОК", Vector2(1110, 570), Vector2(140, 90), _jump)
+    jump_button = _add_button("ПРЫЖОК", Vector2(820, 600), Vector2(140, 80), _jump)
+    run_button.position = Vector2(850, 520)
     interact_button = _add_button("ВЗАИМОДЕЙСТВИЕ", Vector2(1000, 600), Vector2(250, 76), _interact)
     panto_button = _add_button("ОПУСТИТЬ ПАНТОГРАФ", Vector2(970, 500), Vector2(280, 58), _toggle_pantograph)
     panto_button.pressed.disconnect(_toggle_pantograph)
@@ -477,10 +478,17 @@ func _build_forest() -> void:
     _floor(Color(0.19, 0.24, 0.13), Vector3(110, 0.5, 110))
     _build_forest_backdrop()
     forest_bunker_x = rng.randf_range(13.0, 29.0)
-    _box(world_root, Vector3(forest_bunker_x, 1.2, 0), Vector3(6, 2.4, 6), Color(0.28, 0.31, 0.3))
-    _box(world_root, Vector3(forest_bunker_x, 1.2, 3.08), Vector3(2.2, 2.2, 0.12), Color(0.035, 0.045, 0.05), false)
-    _box(world_root, Vector3(forest_bunker_x, 2.5, 0), Vector3(6.4, 0.3, 6.4), Color(0.19, 0.22, 0.21), false)
-    _label3d("УБЕЖИЩЕ", Vector3(forest_bunker_x - 2, 3.0, 3.4), 0.28, Color.WHITE)
+    _box(world_root, Vector3(forest_bunker_x, 0.0, 0), Vector3(8, 0.25, 8), Color(0.24, 0.27, 0.27))
+    _box(world_root, Vector3(forest_bunker_x, 2.0, -3.9), Vector3(8, 4, 0.25), Color(0.28, 0.31, 0.3))
+    _box(world_root, Vector3(forest_bunker_x - 3.9, 2.0, 0), Vector3(0.25, 4, 8), Color(0.28, 0.31, 0.3))
+    _box(world_root, Vector3(forest_bunker_x + 3.9, 2.0, 0), Vector3(0.25, 4, 8), Color(0.28, 0.31, 0.3))
+    _box(world_root, Vector3(forest_bunker_x - 2.45, 2.0, 3.9), Vector3(3.1, 4, 0.25), Color(0.28, 0.31, 0.3))
+    _box(world_root, Vector3(forest_bunker_x + 2.45, 2.0, 3.9), Vector3(3.1, 4, 0.25), Color(0.28, 0.31, 0.3))
+    _box(world_root, Vector3(forest_bunker_x, 4.0, 0), Vector3(8, 0.25, 8), Color(0.19, 0.22, 0.21))
+    _box(world_root, Vector3(forest_bunker_x + 1.0, 0.85, -1.5), Vector3(0.9, 0.12, 0.65), Color(0.18, 0.22, 0.16), false)
+    _box(world_root, Vector3(forest_bunker_x + 1.0, 1.25, -1.5), Vector3(0.55, 0.45, 0.45), Color(0.08, 0.12, 0.08), false)
+    _label3d("УБЕЖИЩЕ", Vector3(forest_bunker_x - 2, 4.5, 3.4), 0.28, Color.WHITE)
+    _label3d("ПРОТИВОГАЗ", Vector3(forest_bunker_x - 0.3, 2.0, -1.5), 0.22, Color.WHITE)
     if mask_worn:
         _build_train_model(transfer_train_pos, true)
         _label3d("ПОЕЗД НА СТАНЦИИ", transfer_train_pos + Vector3(-5, 6, 0), 0.34, Color.WHITE)
@@ -581,7 +589,7 @@ func _context_action() -> String:
             return "ВОЙТИ В БУНКЕР" if player.global_position.distance_to(Vector3(forest_bunker_x, 0, 0)) < 6.5 else "БЕЖАТЬ К УКРЫТИЮ"
         Phase.BUNKER:
             if not mask_owned:
-                return "ВЗЯТЬ ПРОТИВОГАЗ" if player.global_position.distance_to(Vector3(5, 0, -2)) < 3.5 else "ПОДОЙТИ К ПРОТИВОГАЗУ"
+                return "ВЗЯТЬ ПРОТИВОГАЗ" if player.global_position.distance_to(Vector3(forest_bunker_x + 1.0, 0, -1.5)) < 3.5 else "ПОДОЙТИ К ПРОТИВОГАЗУ"
             if not mask_in_hand: return "ВЗЯТЬ В РУКУ"
             if not mask_worn: return "НАДЕТЬ ПРОТИВОГАЗ"
             return "ВЫЙТИ ИЗ БУНКЕРА"
@@ -616,8 +624,12 @@ func _interact() -> void:
                 status_label.text = "Сначала останови поезд!"
         Phase.FOREST:
             if mask_worn:
-                if player.global_position.distance_to(transfer_train_pos) < 10.0:
-                    _set_phase(Phase.OTHER_TRAIN)
+                if player.global_position.distance_to(transfer_train_pos) < 4.5:
+                    phase = Phase.OTHER_TRAIN
+                    threat = 0.0
+                    status_label.text = "ТЫ ПЕРЕПРЫГНУЛ НА СОСЕДНИЙ ПОЕЗД!"
+                else:
+                    status_label.text = "Подойди вплотную к соседнему поезду и прыгни."
                 else:
                     status_label.text = "Беги к поезду на станции!"
             elif player.global_position.distance_to(Vector3(forest_bunker_x, 0, 0)) < 7.0:
@@ -627,7 +639,7 @@ func _interact() -> void:
                 status_label.text = "Бункер впереди — беги к нему!"
         Phase.BUNKER:
             if not mask_owned:
-                if player.global_position.distance_to(Vector3(5, 0, -2)) < 3.5:
+                if player.global_position.distance_to(Vector3(forest_bunker_x + 1.0, 0, -1.5)) < 3.5:
                     mask_owned = true
                 else:
                     status_label.text = "Противогаз на полке справа!"
@@ -636,6 +648,8 @@ func _interact() -> void:
             elif not mask_worn:
                 mask_worn = true
                 mask_in_hand = false
+                _build_train_model(transfer_train_pos, true)
+                _label3d("СОСЕДНИЙ ПОЕЗД", transfer_train_pos + Vector3(-5, 6, 0), 0.34, Color.WHITE)
             else:
                 phase = Phase.FOREST
                 status_label.text = "Выходи из убежища и добеги до соседнего поезда!"
@@ -668,8 +682,10 @@ func _go_forest() -> void:
         status_label.text = "Сначала залезь на Сапсан. Сбежать в лес можно будет с остановленного поезда."
 
 func _jump_train() -> void:
-    if phase == Phase.TRAIN and speed_kmh > 120.0:
-        _set_phase(Phase.OTHER_TRAIN)
+    if phase == Phase.FOREST and mask_worn and player.global_position.distance_to(transfer_train_pos) < 4.5:
+        phase = Phase.OTHER_TRAIN
+        threat = 0.0
+        _refresh_ui()
 
 func _toggle_shake() -> void:
     pantograph_shaking = not pantograph_shaking
