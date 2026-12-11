@@ -1001,7 +1001,16 @@ func _refresh_ui() -> void:
     _update_hud()
 
 func _can_interact() -> bool:
-    if phase == Phase.DEAD or phase == Phase.TRAIN or phase == Phase.FOREST or phase == Phase.BUNKER or phase == Phase.OTHER_TRAIN:
+    if phase == Phase.DEAD or phase == Phase.OTHER_TRAIN:
+        return true
+    if phase == Phase.TRAIN:
+        return speed_kmh <= 1.0
+    if phase == Phase.FOREST:
+        var target := transfer_train_pos if mask_worn else Vector3(forest_bunker_x, 0, 0)
+        return player.global_position.distance_to(target) < (4.5 if mask_worn else 7.0)
+    if phase == Phase.BUNKER:
+        if not mask_owned:
+            return player.global_position.distance_to(Vector3(forest_bunker_x + 1.0, 0, -1.5)) < 3.5
         return true
     if phase == Phase.TOWN:
         if _near_house_door(): return true
