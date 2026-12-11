@@ -44,14 +44,13 @@ var forest_button: Button
 var transfer_button: Button
 var shake_button: Button
 var mask_stow_button: Button
-var left_button: Button
-var right_button: Button
 var run_button: Button
 var interact_button: Button
 var jump_button: Button
 var joystick_base: Panel
 var joystick_knob: Panel
 var action_hold := false
+var jump_requested := false
 var world_time := 0.0
 var rng := RandomNumberGenerator.new()
 
@@ -100,10 +99,14 @@ func _physics_process(delta: float) -> void:
         move_speed *= 0.78
     player.velocity.x = direction.x * move_speed
     player.velocity.z = direction.z * move_speed
-    if not player.is_on_floor():
+    if jump_requested and player.is_on_floor():
+        player.velocity.y = 8.5
+        jump_requested = false
+    elif not player.is_on_floor():
         player.velocity.y -= 22.0 * delta
     else:
         player.velocity.y = -0.1
+        jump_requested = false
     player.move_and_slide()
     if phase == Phase.TRAIN and player_on_train:
         player.global_position.x = clampf(player.global_position.x, -2.2, 2.2)
@@ -220,8 +223,6 @@ func _make_ui() -> void:
     car_button = _add_button("СМЕНИТЬ ВАГОН", Vector2(970, 360), Vector2(280, 58), _next_car)
     forest_button = _add_button("УБЕЖАТЬ В ЛЕС", Vector2(970, 220), Vector2(280, 58), _go_forest)
     transfer_button = _add_button("ПРЫГНУТЬ НА ДРУГОЙ ПОЕЗД", Vector2(970, 150), Vector2(280, 58), _jump_train)
-    left_button = _add_button("ВЛЕВО", Vector2(970, 290), Vector2(130, 54), _move_left)
-    right_button = _add_button("ВПРАВО", Vector2(1120, 290), Vector2(130, 54), _move_right)
     _refresh_ui()
 
 func _add_button(text_value: String, pos: Vector2, dimensions: Vector2, callback: Callable) -> Button:
@@ -273,7 +274,7 @@ func _build_phase() -> void:
             player.global_position = Vector3(0, 0.02, 4)
         Phase.STATION:
             _build_station()
-            player.global_position = Vector3(-7, 0.02, 5)
+            player.global_position = Vector3(-1.0, 0.02, 3.0)
         Phase.TRAIN:
             _build_train()
             player.global_position = Vector3(0, 4.1, -13)
@@ -564,8 +565,6 @@ func _refresh_ui() -> void:
     car_button.visible = phase == Phase.TRAIN
     forest_button.visible = phase == Phase.STATION
     transfer_button.visible = phase == Phase.TRAIN and speed_kmh > 120.0
-    left_button.visible = phase == Phase.STATION or phase == Phase.FOREST
-    right_button.visible = left_button.visible
     run_button.visible = phase == Phase.FOREST
     jump_button.visible = phase != Phase.DEAD
     interact_button.visible = phase != Phase.DEAD
@@ -605,7 +604,7 @@ func _interact() -> void:
             else:
                 status_label.text = "Подойди к входной двери!"
         Phase.STATION:
-            if player.global_position.distance_to(Vector3(3.25, 0, -2.0)) < 5.0:
+            if player.global_position.distance_to(Vector3(3.25, 0, -2.0)) < 9.0:
                 speed_kmh = 80.0
                 stopped_time = 0.0
                 threat = 0.0
@@ -615,11 +614,9 @@ func _interact() -> void:
                 status_label.text = "Найди лестницу у поезда и подойди к ней!"
         Phase.TRAIN:
             if speed_kmh <= 1.0:
-                phase = Phase.FOREST
-                player_on_train = false
                 running = true
-                player.global_position = Vector3(3.8, 4.0, -13.0)
-                status_label.text = "СПУСКАЙСЯ С САПСАНА И БЕГИ! ТБ УЖЕ ПРЕСЛЕДУЕТ ТЕБЯ"
+                _set_phase(Phase.FOREST)
+                status_label.text = "ТЫ В ЛЕСУ! БЕГИ К УКРЫТИЮ, ТБ ПРЕСЛЕДУЕТ ТЕБЯ"
             else:
                 status_label.text = "Сначала останови поезд!"
         Phase.FOREST:
@@ -717,18 +714,8 @@ func _toggle_run() -> void:
     run_button.text = "БЕГ ВКЛЮЧЁН" if running else "БЕГ"
 
 func _jump() -> void:
-    if is_instance_valid(player) and player.is_on_floor():
-        player.velocity.y = 8.0
-    
-func _move_left() -> void:
-    move_axis.x = -1.0
-    await get_tree().create_timer(0.18).timeout
-    move_axis.x = 0.0
-
-func _move_right() -> void:
-    move_axis.x = 1.0
-    await get_tree().create_timer(0.18).timeout
-    move_axis.x = 0.0
+    if is_instance_valid(player):
+        jump_requested = true
 
 func _move_forward() -> void:
     move_axis.y = -1.0
