@@ -574,6 +574,10 @@ func _nearest_door() -> Node3D:
             best = door
     return best if best_distance <= 3.35 else null
 
+func _build_house() -> void:
+    # Houses are built as physical interiors inside the shared town scene.
+    pass
+
 func _near_house_door() -> bool:
     active_door = _nearest_door()
     return is_instance_valid(active_door)
