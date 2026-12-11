@@ -655,6 +655,18 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
     nose_mesh.height = 3.2
     nose.mesh = nose_mesh
     nose.scale = Vector3(1.0, 0.62, 1.35)
+    if selected_train == 1:
+        nose.scale = Vector3(0.9, 0.7, 1.05)
+    elif selected_train == 2:
+        var commuter_front := BoxMesh.new()
+        commuter_front.size = Vector3(5.2, 2.7, 1.9)
+        nose.mesh = commuter_front
+        nose.scale = Vector3.ONE
+    elif selected_train == 3:
+        var freight_front := BoxMesh.new()
+        freight_front.size = Vector3(5.6, 3.0, 2.3)
+        nose.mesh = freight_front
+        nose.scale = Vector3.ONE
     nose.position = Vector3(0, 2.0, -20.7)
     nose.material_override = _mat(Color(0.82, 0.85, 0.86), 0.35, 0.08)
     train.add_child(nose)
@@ -780,7 +792,7 @@ func _refresh_ui() -> void:
     lobby_start.visible = in_lobby and not lobby_settings_open
     lobby_train.visible = in_lobby and not lobby_settings_open
     lobby_map.visible = in_lobby and not lobby_settings_open
-    lobby_settings.visible = in_lobby
+    lobby_settings.visible = in_lobby and not lobby_settings_open
     lobby_resolution.visible = in_lobby and lobby_settings_open
     lobby_graphics.visible = in_lobby and lobby_settings_open
     lobby_back.visible = in_lobby and lobby_settings_open
@@ -1009,6 +1021,8 @@ func _update_hud() -> void:
         Phase.DEAD: status_label.text = "ТЫ ПРОИГРАЛ • Нажми рестарт"
 
 func _input(event: InputEvent) -> void:
+    if phase == Phase.LOBBY:
+        return
     if event is InputEventScreenTouch:
         if event.pressed:
             if event.position.x < get_viewport().get_visible_rect().size.x * 0.48:
