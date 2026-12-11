@@ -783,7 +783,7 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
     var train := Node3D.new()
     train.position = origin
     world_root.add_child(train)
-    var model_path := "res://assets/trains/" + TRAIN_MODEL_FILES[selected_train]
+    var model_path: String = "res://assets/trains/" + str(TRAIN_MODEL_FILES[selected_train])
     var real_train_scene: PackedScene = null
     if ResourceLoader.exists(model_path):
         real_train_scene = load(model_path) as PackedScene
