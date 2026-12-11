@@ -45,6 +45,16 @@ jobs:
           export/android/adb = "$ANDROID_HOME/platform-tools/adb"
           EOF
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      - name: Download CC0 realistic train models
+        run: |
+          mkdir -p assets/trains
+          curl -fL --retry 3 'https://cdn.mint.gg/owned-artifacts/ec1c9334a10d7662a6f714bf14ed7b82bfffdcbe551975bf5066a190ecdc1d2a' -o assets/trains/red-high-speed-train.glb
+          curl -fL --retry 3 'https://cdn.mint.gg/owned-artifacts/1f25f172bdc023ce6ef978576d72847c2c63fa7411f8bfdd6213dc99f47e26f8' -o assets/trains/commuter-electric-train.glb
+          curl -fL --retry 3 'https://cdn.mint.gg/owned-artifacts/53208b52b237fafaad6534977e115e3608a7fa6424ec11114dc95fc3fe7dab91' -o assets/trains/diesel-passenger-railcar.glb
+          curl -fL --retry 3 'https://cdn.mint.gg/owned-artifacts/3ee8583389e76e523d63c8b1c164ff7eb9ab4a33b1de7b8859372615727433fb' -o assets/trains/blue-freight-diesel-locomotive.glb
+          curl -fL --retry 3 'https://cdn.mint.gg/owned-artifacts/ff0415dd4daed83c82b98df130deada3e2c23ce7d24c073e9042e19297e1e922' -o assets/trains/blue-metro-train-car.glb
+          curl -fL --retry 3 'https://cdn.mint.gg/owned-artifacts/0ec227d27280bff6b7b6cea55f5aab33628070f702b34100750580d1d4816606' -o assets/trains/red-steam-locomotive.glb
+          test $(find assets/trains -name '*.glb' -size +100k | wc -l) -eq 6
       - name: Validate Godot project
         run: |
           set -o pipefail
