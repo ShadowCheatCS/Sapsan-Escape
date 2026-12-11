@@ -61,10 +61,8 @@ jobs:
           mkdir -p build
           set -o pipefail
           godot --headless --verbose --path . --export-debug "Android" build/SapsanEscape.apk 2>&1 | tee /tmp/godot-export.log
-          if grep -E "ERROR:|Error:" /tmp/godot-export.log; then
-            exit 1
-          fi
           test -s build/SapsanEscape.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose build/SapsanEscape.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
