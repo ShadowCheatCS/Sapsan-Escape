@@ -541,6 +541,7 @@ func _build_town() -> void:
             _cylinder(world_root, Vector3(8.8, 2.5, z), 0.1, 5.0, Color(0.14, 0.16, 0.18))
     _build_station_area()
     _label3d("УЛИЦЫ ГОРОДА • Ж/Д ВОКЗАЛ ВПЕРЕДИ", Vector3(-8, 3.2, 52), 0.36, Color.WHITE)
+    _decorate_town()
 
 func _build_apartment_block() -> void:
     var center := Vector3(17.0, 0, 31.0)
@@ -1414,3 +1415,56 @@ func _decorate_station() -> void:
         _box(world_root, Vector3(0, 8.0, z), Vector3(34.0, 0.12, 0.14), Color(0.18, 0.20, 0.22), false, 0.7)
     _label3d("ПЛАТФОРМА 1", Vector3(-11.0, 2.2, -18.0), 0.28, Color.WHITE)
     _label3d("САПСАН • ПОСАДКА", Vector3(5.5, 2.2, -27.0), 0.26, Color(1.0, 0.82, 0.38))
+
+
+func _decorate_town() -> void:
+    # Sidewalks and curbs give the road a readable street profile.
+    for side in [-1, 1]:
+        var sx := float(side)
+        _box(world_root, Vector3(sx * 9.2, 0.10, -22.0), Vector3(3.0, 0.22, 174.0), Color(0.47, 0.47, 0.44), false)
+        _box(world_root, Vector3(sx * 10.8, 0.18, -22.0), Vector3(0.22, 0.35, 174.0), Color(0.66, 0.64, 0.57), false)
+        for z in range(50, -95, -8):
+            _box(world_root, Vector3(sx * 9.2, 0.225, float(z)), Vector3(2.8, 0.018, 0.035), Color(0.35, 0.36, 0.35), false)
+    # Road markings and pedestrian crossings.
+    for z in range(40, -85, -12):
+        _box(world_root, Vector3(0, 0.075, float(z)), Vector3(0.16, 0.018, 4.0), Color(0.88, 0.84, 0.68), false)
+    for stripe in range(7):
+        _box(world_root, Vector3(-4.5 + float(stripe) * 1.5, 0.08, 12.0), Vector3(1.0, 0.025, 4.0), Color(0.90, 0.89, 0.82), false)
+    # Streetlights with arms and warm light housings.
+    for z in [42.0, 18.0, -6.0, -30.0, -54.0, -78.0]:
+        for side in [-1, 1]:
+            var lx := float(side) * 12.0
+            _cylinder(world_root, Vector3(lx, 3.1, z), 0.10, 6.2, Color(0.12, 0.14, 0.16))
+            _box(world_root, Vector3(lx - float(side) * 0.65, 6.15, z), Vector3(1.35, 0.12, 0.12), Color(0.15, 0.17, 0.18), false, 0.45)
+            _box(world_root, Vector3(lx - float(side) * 1.2, 6.0, z), Vector3(0.52, 0.16, 0.36), Color(0.95, 0.82, 0.57), false)
+    # Parked cars with separate glass, bumpers and wheels.
+    for car_index in range(4):
+        var cz := 31.0 - float(car_index) * 25.0
+        var cx := -11.5 if car_index % 2 == 0 else 11.5
+        var car_color: Color = [Color(0.58, 0.10, 0.09), Color(0.12, 0.22, 0.30), Color(0.65, 0.66, 0.62), Color(0.16, 0.18, 0.19)][car_index]
+        _box(world_root, Vector3(cx, 0.72, cz), Vector3(2.0, 0.82, 4.2), car_color, false)
+        _box(world_root, Vector3(cx, 1.30, cz - 0.25), Vector3(1.65, 0.55, 2.0), Color(0.08, 0.18, 0.24), false)
+        _box(world_root, Vector3(cx, 0.38, cz - 2.12), Vector3(2.05, 0.24, 0.18), Color(0.12, 0.13, 0.14), false)
+        _box(world_root, Vector3(cx, 0.38, cz + 2.12), Vector3(2.05, 0.24, 0.18), Color(0.12, 0.13, 0.14), false)
+        for wheel_x in [-0.88, 0.88]:
+            for wheel_z in [-1.3, 1.3]:
+                _cylinder(world_root, Vector3(cx + wheel_x, 0.42, cz + wheel_z), 0.38, 0.22, Color(0.055, 0.06, 0.065))
+        for lamp_x in [-0.62, 0.62]:
+            _box(world_root, Vector3(cx + lamp_x, 0.84, cz - 2.16), Vector3(0.32, 0.18, 0.06), Color(0.95, 0.88, 0.65), false)
+    # Shopfronts, awnings, balconies and fenced yards break up blank facades.
+    for side in [-1, 1]:
+        for n in range(4):
+            var hx := float(side) * 15.0
+            var hz := 20.0 - float(n) * 22.0
+            _box(world_root, Vector3(hx, 2.95, hz + 5.78), Vector3(3.2, 0.16, 0.65), Color(0.20, 0.28, 0.34), false)
+            _box(world_root, Vector3(hx, 2.48, hz + 5.72), Vector3(2.5, 0.9, 0.08), Color(0.07, 0.23, 0.31), false)
+            for post_x in [-1.4, 1.4]:
+                _box(world_root, Vector3(hx + post_x, 1.2, hz + 5.85), Vector3(0.12, 2.4, 0.12), Color(0.24, 0.22, 0.19), false)
+            _box(world_root, Vector3(hx, 4.38, hz), Vector3(9.0, 0.16, 11.0), Color(0.22, 0.20, 0.18), false)
+    # Roadside power poles and overhead cables.
+    for z in [48.0, 18.0, -12.0, -42.0, -72.0]:
+        _cylinder(world_root, Vector3(-23.0, 4.2, z), 0.12, 8.4, Color(0.23, 0.18, 0.13))
+        _box(world_root, Vector3(-23.0, 8.0, z), Vector3(2.2, 0.14, 0.14), Color(0.20, 0.17, 0.13), false)
+        for wire_x in [-0.8, 0.0, 0.8]:
+            _cylinder(world_root, Vector3(-23.0 + wire_x, 7.8, z), 0.045, 0.55, Color(0.16, 0.17, 0.17))
+    _label3d("ОСТОРОЖНО • ЖЕЛЕЗНОДОРОЖНЫЙ ПЕРЕЕЗД", Vector3(-6.0, 2.8, -5.0), 0.22, Color(1.0, 0.80, 0.28))
