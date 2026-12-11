@@ -100,8 +100,13 @@ func _physics_process(delta: float) -> void:
         player.velocity.y = -0.1
     player.move_and_slide()
     if phase == Phase.TRAIN and player_on_train:
-        player.global_position.x = clampf(player.global_position.x, -12.0, 12.0)
-        player.global_position.z = clampf(player.global_position.z, -3.2, 3.2)
+        player.global_position.x = clampf(player.global_position.x, -2.2, 2.2)
+        player.global_position.z = clampf(player.global_position.z, -19.0, 19.0)
+    if is_instance_valid(pantograph_frame):
+        if pantograph_shaking:
+            pantograph_frame.rotation.z = sin(world_time * 7.0) * 0.24
+        else:
+            pantograph_frame.rotation.z = lerp_angle(pantograph_frame.rotation.z, -0.85 if pantograph_down else 0.0, delta * 3.0)
     if phase == Phase.FOREST and is_instance_valid(tb_node):
         var chase := player.global_position - tb_node.global_position
         chase.y = 0.0
@@ -243,7 +248,7 @@ func _build_phase() -> void:
             player.global_position = Vector3(0, 0.9, 4)
         Phase.OTHER_TRAIN:
             _build_other_train()
-            player.global_position = Vector3(0, 3.15, 0)
+            player.global_position = Vector3(0, 4.95, -13)
         Phase.DEAD:
             _build_dead()
     _refresh_ui()
@@ -381,10 +386,13 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
     _box(train, Vector3(0, 3.83, -13.0), Vector3(1.2, 0.22, 4.0), Color(0.14, 0.16, 0.18), false, 0.6)
     if roof_walkable:
         _box(train, Vector3(0, 4.0, 0), Vector3(5.4, 0.16, 38), Color(0.67, 0.7, 0.72), true)
-        _box(train, Vector3(0, 5.2, -3.5), Vector3(0.22, 0.12, 3.5), Color(0.08, 0.09, 0.1), false, 0.8)
-        _box(train, Vector3(-1.7, 4.2, -3.5), Vector3(0.15, 0.6, 0.15), Color(0.13, 0.14, 0.15), false, 0.8)
-        _box(train, Vector3(1.7, 4.2, -3.5), Vector3(0.15, 0.6, 0.15), Color(0.13, 0.14, 0.15), false, 0.8)
-        _box(train, Vector3(0, 4.55, -3.5), Vector3(3.5, 0.12, 0.15), Color(0.12, 0.13, 0.14), false, 0.8)
+        pantograph_frame = Node3D.new()
+        pantograph_frame.position = Vector3(0, 4.12, -13.0)
+        train.add_child(pantograph_frame)
+        _box(pantograph_frame, Vector3(-0.65, 0.35, 0), Vector3(0.14, 0.8, 0.14), Color(0.13, 0.14, 0.15), false, 0.8)
+        _box(pantograph_frame, Vector3(0.65, 0.35, 0), Vector3(0.14, 0.8, 0.14), Color(0.13, 0.14, 0.15), false, 0.8)
+        _box(pantograph_frame, Vector3(0, 0.78, 0), Vector3(1.5, 0.12, 0.14), Color(0.12, 0.13, 0.14), false, 0.8)
+        _box(pantograph_frame, Vector3(0, 1.15, 0), Vector3(2.2, 0.08, 0.12), Color(0.08, 0.09, 0.1), false, 0.6)
 
 func _build_forest_backdrop() -> void:
     scenery_root = Node3D.new()
@@ -553,6 +561,10 @@ func _restart_game() -> void:
     current_car = 1
     running = false
     _set_phase(Phase.APARTMENT)
+
+func _toggle_shake() -> void:
+    pantograph_shaking = not pantograph_shaking
+    shake_button.text = "ОСТАНОВИТЬ РАСКАЧИВАНИЕ" if pantograph_shaking else "РАСКАЧАТЬ ПАНТОГРАФ"
 
 func _set_pantograph_down(is_down: bool) -> void:
     pantograph_down = is_down
