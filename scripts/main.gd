@@ -233,22 +233,22 @@ func _build_phase() -> void:
     match phase:
         Phase.APARTMENT:
             _build_apartment()
-            player.global_position = Vector3(0, 0.9, 4)
+            player.global_position = Vector3(0, 0.02, 4)
         Phase.STATION:
             _build_station()
-            player.global_position = Vector3(-7, 0.9, 5)
+            player.global_position = Vector3(-7, 0.02, 5)
         Phase.TRAIN:
             _build_train()
-            player.global_position = Vector3(0, 4.95, -13)
+            player.global_position = Vector3(0, 4.1, -13)
         Phase.FOREST:
             _build_forest()
-            player.global_position = Vector3(-8, 0.9, 0)
+            player.global_position = Vector3(-8, 0.02, 0)
         Phase.BUNKER:
             _build_bunker()
-            player.global_position = Vector3(0, 0.9, 4)
+            player.global_position = Vector3(0, 0.02, 4)
         Phase.OTHER_TRAIN:
             _build_other_train()
-            player.global_position = Vector3(0, 4.95, -13)
+            player.global_position = Vector3(0, 4.1, -13)
         Phase.DEAD:
             _build_dead()
     _refresh_ui()
