@@ -180,7 +180,7 @@ func _physics_process(delta: float) -> void:
             _set_phase(Phase.DEAD)
     if look_delta.length() > 0.0:
         yaw -= look_delta.x * 0.004
-        pitch = clampf(pitch - look_delta.y * 0.003, -1.15, 1.15)
+        pitch = clampf(pitch - look_delta.y * 0.0026, -0.92, 0.78)
         player.rotation.y = yaw
         camera.rotation.x = pitch
         look_delta = Vector2.ZERO
@@ -205,7 +205,9 @@ func _make_player() -> void:
     camera = Camera3D.new()
     camera.position = Vector3(0, 1.58, 0)
     camera.current = true
-    camera.fov = 78.0
+    camera.fov = 74.0
+    camera.near = 0.08
+    camera.far = 220.0
     player.add_child(camera)
     var arm_l := MeshInstance3D.new()
     var arm_mesh_l := BoxMesh.new()
@@ -355,7 +357,7 @@ func _build_phase() -> void:
             camera.rotation.x = pitch
         Phase.TOWN:
             _build_town()
-            player.global_position = Vector3(17.0, 0.02, 33.0)
+            player.global_position = Vector3(16.0, 0.02, 32.0)
             yaw = PI
             player.rotation.y = yaw
             camera.rotation.x = pitch
