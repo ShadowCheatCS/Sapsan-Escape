@@ -9,6 +9,8 @@ var graphics_level := 1
 var resolution_mode := 1
 var return_position := Vector3.ZERO
 var door_pivot: Node3D
+var door_pivots: Array[Node3D] = []
+var active_door: Node3D
 var door_opening := false
 var guards: Array[Node3D] = []
 var guard_alert := false
@@ -91,13 +93,13 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
     world_time += delta
-    if is_instance_valid(door_pivot):
-        door_pivot.rotation.y = move_toward(door_pivot.rotation.y, 1.42 if door_opening else 0.0, delta * 2.8)
-    if phase == Phase.APARTMENT and door_opening and is_instance_valid(player) and player.global_position.z > 7.0:
-        return_position = Vector3(0, 0.02, 28)
-        _set_phase(Phase.TOWN)
+    for door in door_pivots:
+        if is_instance_valid(door):
+            var open_now: bool = door.get_meta("open", false)
+            door.rotation.y = move_toward(door.rotation.y, 1.42 if open_now else 0.0, delta * 3.2)
     if phase == Phase.TOWN:
         _update_guards(delta)
+        _refresh_context_button()
     if phase == Phase.TRAIN:
         target_speed_kmh = clampf(target_speed_kmh, 0.0, train_top_speeds[selected_train])
         speed_kmh = move_toward(speed_kmh, target_speed_kmh, 28.0 * delta)
@@ -278,6 +280,7 @@ func _make_ui() -> void:
 func _add_button(text_value: String, pos: Vector2, dimensions: Vector2, callback: Callable) -> Button:
     var b := Button.new()
     b.text = text_value
+    b.focus_mode = Control.FOCUS_NONE
     b.position = pos
     b.size = dimensions
     b.add_theme_font_size_override("font_size", 17)
@@ -315,6 +318,8 @@ func _clear_world() -> void:
     rope_visual = null
     rope_mesh = null
     door_pivot = null
+    active_door = null
+    door_pivots.clear()
     guards.clear()
 
 func _build_phase() -> void:
@@ -337,7 +342,10 @@ func _build_phase() -> void:
             camera.rotation.x = pitch
         Phase.TOWN:
             _build_town()
-            player.global_position = return_position if return_position != Vector3.ZERO else Vector3(0, 0.02, 28)
+            player.global_position = Vector3(17.0, 0.02, 33.0)
+            yaw = PI
+            player.rotation.y = yaw
+            camera.rotation.x = pitch
         Phase.HOUSE:
             _build_house()
             player.global_position = Vector3(0, 0.02, 3.0)
@@ -444,71 +452,171 @@ func _build_lobby_world() -> void:
 
 func _build_town() -> void:
     guards.clear()
-    _floor(Color(0.25, 0.29, 0.25), Vector3(90, 0.5, 150))
-    _box(world_root, Vector3(0, 0.02, -10), Vector3(12, 0.06, 130), Color(0.12, 0.13, 0.14), false)
+    door_pivots.clear()
+    active_door = null
+    _floor(Color(0.27, 0.29, 0.27), Vector3(120, 0.5, 190))
+    _box(world_root, Vector3(0, 0.02, -22), Vector3(13, 0.07, 176), Color(0.075, 0.085, 0.095), false)
     for side in [-1, 1]:
-        _box(world_root, Vector3(float(side) * 7.1, 0.04, -10), Vector3(1.8, 0.08, 130), Color(0.52, 0.5, 0.43), false)
+        _box(world_root, Vector3(float(side) * 7.6, 0.04, -22), Vector3(2.0, 0.09, 176), Color(0.58, 0.55, 0.48), false)
+        _box(world_root, Vector3(float(side) * 9.0, 0.02, -22), Vector3(0.18, 0.05, 176), Color(0.34, 0.35, 0.33), false)
+    _box(world_root, Vector3(0, 0.08, -22), Vector3(0.16, 0.02, 176), Color(0.92, 0.78, 0.28), false)
+    for i in range(15):
+        var z := 55.0 - float(i) * 11.0
+        for side in [-1, 1]:
+            _box(world_root, Vector3(float(side) * 7.6, 0.105, z), Vector3(1.75, 0.025, 0.32), Color(0.88, 0.84, 0.72), false)
+    _build_apartment_block()
+    for side in [-1, 1]:
         for n in range(4):
-            var z := 22.0 - float(n) * 21.0
-            var x := float(side) * 13.0
-            var house_color: Color = [Color(0.65, 0.56, 0.46), Color(0.55, 0.61, 0.64), Color(0.69, 0.64, 0.53)][(n + selected_map) % 3]
-            _box(world_root, Vector3(x, 2.2, z), Vector3(9, 4.4, 11), house_color)
-            _box(world_root, Vector3(x, 4.55, z), Vector3(9.8, 0.35, 11.8), Color(0.22, 0.19, 0.17), false)
-            _box(world_root, Vector3(x, 1.35, z + 5.55), Vector3(1.7, 2.7, 0.12), Color(0.22, 0.12, 0.07), false)
-            for w in [-1, 1]:
-                _box(world_root, Vector3(x + float(w) * 2.7, 2.7, z + 5.58), Vector3(1.3, 1.0, 0.08), Color(0.12, 0.3, 0.42), false)
-    for i in range(8):
+            var z := 20.0 - float(n) * 22.0
+            var x := float(side) * 15.0
+            var house_color: Color = [Color(0.63, 0.53, 0.43), Color(0.48, 0.55, 0.59), Color(0.68, 0.63, 0.52), Color(0.54, 0.48, 0.42)][(n + selected_map) % 4]
+            _build_city_house(Vector3(x, 0, z), house_color, n)
+    for side in [-1, 1]:
+        for i in range(10):
+            var z := 48.0 - float(i) * 13.0
+            var x := float(side) * 10.5
+            _cylinder(world_root, Vector3(x, 2.45, z), 0.09, 4.9, Color(0.12, 0.14, 0.16))
+            _box(world_root, Vector3(x, 4.95, z), Vector3(0.8, 0.18, 0.36), Color(0.94, 0.78, 0.48), false)
+            _box(world_root, Vector3(x, 0.18, z), Vector3(0.6, 0.28, 0.6), Color(0.34, 0.35, 0.34))
+    for i in range(12):
         var arrow := Label3D.new()
         arrow.text = "▼"
-        arrow.position = Vector3(0, 0.16, 20.0 - float(i) * 10.0)
-        arrow.font_size = 100
-        arrow.pixel_size = 0.012
+        arrow.position = Vector3(0, 0.2, 45.0 - float(i) * 9.0)
+        arrow.font_size = 105
+        arrow.pixel_size = 0.011
         arrow.modulate = Color(1.0, 0.78, 0.08)
         world_root.add_child(arrow)
-    if selected_map == 1:
-        for i in range(24):
-            var tree_z := 22.0 - float(i) * 3.2
-            _tree(Vector3(-10.0, 0, tree_z), rng.randf_range(0.75, 1.15))
-            _tree(Vector3(10.0, 0, tree_z - 1.5), rng.randf_range(0.75, 1.15))
-    elif selected_map == 2:
-        for i in range(8):
-            var lamp_z := 18.0 - float(i) * 9.0
-            _cylinder(world_root, Vector3(-7.8, 2.4, lamp_z), 0.09, 4.8, Color(0.16, 0.18, 0.2))
-            _box(world_root, Vector3(-7.8, 4.85, lamp_z), Vector3(0.65, 0.18, 0.3), Color(0.9, 0.78, 0.46), false)
-            _cylinder(world_root, Vector3(7.8, 2.4, lamp_z), 0.09, 4.8, Color(0.16, 0.18, 0.2))
-            _box(world_root, Vector3(7.8, 4.85, lamp_z), Vector3(0.65, 0.18, 0.3), Color(0.9, 0.78, 0.46), false)
-    _box(world_root, Vector3(0, 7.8, -54), Vector3(54, 0.5, 1.0), Color(0.45, 0.48, 0.5), false)
-    _box(world_root, Vector3(0, 0.15, -47), Vector3(60, 0.3, 18), Color(0.28, 0.3, 0.32), false)
-    _label3d("Ж/Д ВОКЗАЛ • ПОСТ ОХРАНЫ", Vector3(-12, 5.5, -53), 0.45, Color.WHITE)
-    _build_train_model(Vector3(0, 0.25, -49), false)
-    _make_ladder(Vector3(3.25, 0.0, -49))
-    _box(world_root, Vector3(-15, 1.5, -46), Vector3(5, 3, 5), Color(0.24, 0.28, 0.31))
-    _label3d("ПОСТ ОХРАНЫ", Vector3(-17, 3.6, -45), 0.3, Color(1, 0.85, 0.3))
-    for i in range(3):
-        _make_guard(Vector3(-10.0 + float(i) * 10.0, 0, -43.0 - float(i % 2) * 5.0))
-    _label3d("УЛИЦА • СЛЕДУЙ ПО ЖЁЛТЫМ СТРЕЛКАМ", Vector3(-8, 3.0, 24), 0.35, Color.WHITE)
+    for i in range(18):
+        var z := 42.0 - float(i) * 7.5
+        _tree(Vector3(-29.0 - rng.randf_range(0, 5), 0, z), rng.randf_range(0.8, 1.2))
+        _tree(Vector3(29.0 + rng.randf_range(0, 5), 0, z - 2.5), rng.randf_range(0.8, 1.2))
+    if selected_map == 2:
+        for i in range(12):
+            var z := 48.0 - float(i) * 10.0
+            _cylinder(world_root, Vector3(-8.8, 2.5, z), 0.1, 5.0, Color(0.14, 0.16, 0.18))
+            _cylinder(world_root, Vector3(8.8, 2.5, z), 0.1, 5.0, Color(0.14, 0.16, 0.18))
+    _build_station_area()
+    _label3d("УЛИЦЫ ГОРОДА • Ж/Д ВОКЗАЛ ВПЕРЕДИ", Vector3(-8, 3.2, 52), 0.36, Color.WHITE)
 
-func _build_house() -> void:
-    _floor(Color(0.42, 0.37, 0.31), Vector3(12, 0.5, 12))
-    _box(world_root, Vector3(0, 2, -5.8), Vector3(12, 4, 0.3), Color(0.66, 0.61, 0.53))
-    _box(world_root, Vector3(-5.8, 2, 0), Vector3(0.3, 4, 12), Color(0.66, 0.61, 0.53))
-    _box(world_root, Vector3(5.8, 2, 0), Vector3(0.3, 4, 12), Color(0.66, 0.61, 0.53))
-    _box(world_root, Vector3(0, 0.7, -2), Vector3(3.8, 1.2, 2), Color(0.25, 0.19, 0.15))
-    _label3d("ДОМ • УКРЫТИЕ ОТ ОХРАНЫ", Vector3(-4, 3.2, -5.4), 0.3, Color.WHITE)
+func _build_apartment_block() -> void:
+    var center := Vector3(17.0, 0, 31.0)
+    var wall := Color(0.72, 0.68, 0.59)
+    _box(world_root, center + Vector3(0, -0.12, 0), Vector3(10, 0.24, 10), Color(0.34, 0.29, 0.24))
+    _box(world_root, center + Vector3(0, 2.0, -5.0), Vector3(10, 4, 0.28), wall)
+    _box(world_root, center + Vector3(-5.0, 2.0, 0), Vector3(0.28, 4, 10), wall)
+    _box(world_root, center + Vector3(5.0, 2.0, 0), Vector3(0.28, 4, 10), wall)
+    _box(world_root, center + Vector3(-3.5, 2.0, 5.0), Vector3(3.0, 4, 0.28), wall)
+    _box(world_root, center + Vector3(3.5, 2.0, 5.0), Vector3(3.0, 4, 0.28), wall)
+    _box(world_root, center + Vector3(0, 3.95, 0), Vector3(10.2, 0.22, 10.2), Color(0.25, 0.22, 0.19), false)
+    _box(world_root, center + Vector3(-2.2, 0.65, -1.5), Vector3(3.0, 1.2, 1.7), Color(0.24, 0.18, 0.14))
+    _box(world_root, center + Vector3(2.4, 1.0, -3.2), Vector3(2.2, 2.0, 0.12), Color(0.12, 0.28, 0.39), false)
+    _make_hinged_door(center + Vector3(-1.0, 0, 5.0), 2.0, 2.7, Color(0.22, 0.12, 0.07), "apartment")
+    _label3d("КВАРТИРА • ВЫХОД НА УЛИЦУ", center + Vector3(-3.6, 3.3, 4.5), 0.27, Color.WHITE)
+
+func _build_city_house(center: Vector3, wall_color: Color, index: int) -> void:
+    var x := center.x
+    var z := center.z
+    var door_width := 2.0
+    _box(world_root, Vector3(x, -0.1, z), Vector3(9.2, 0.22, 11.2), Color(0.38, 0.32, 0.26))
+    _box(world_root, Vector3(x, 2.05, z - 5.5), Vector3(9.2, 4.1, 0.28), wall_color)
+    _box(world_root, Vector3(x - 4.5, 2.05, z), Vector3(0.28, 4.1, 11.0), wall_color)
+    _box(world_root, Vector3(x + 4.5, 2.05, z), Vector3(0.28, 4.1, 11.0), wall_color)
+    _box(world_root, Vector3(x - 3.25, 2.05, z + 5.5), Vector3(2.5, 4.1, 0.28), wall_color)
+    _box(world_root, Vector3(x + 3.25, 2.05, z + 5.5), Vector3(2.5, 4.1, 0.28), wall_color)
+    _box(world_root, Vector3(x, 3.55, z + 5.5), Vector3(door_width, 1.1, 0.28), wall_color)
+    _box(world_root, Vector3(x, 4.2, z), Vector3(9.8, 0.32, 11.8), Color(0.18, 0.16, 0.15), false)
+    _box(world_root, Vector3(x, 0.02, z), Vector3(8.7, 0.06, 10.5), Color(0.45, 0.39, 0.31), false)
+    for side in [-1, 1]:
+        _box(world_root, Vector3(x + float(side) * 2.55, 2.55, z + 5.67), Vector3(1.25, 1.1, 0.08), Color(0.08, 0.24, 0.33), false)
+        _box(world_root, Vector3(x + float(side) * 2.55, 2.55, z - 5.68), Vector3(1.25, 1.1, 0.08), Color(0.08, 0.24, 0.33), false)
+    _box(world_root, Vector3(x - 2.0, 0.55, z - 1.4), Vector3(2.4, 1.0, 1.4), Color(0.26, 0.18, 0.13))
+    _box(world_root, Vector3(x + 2.0, 0.45, z - 2.6), Vector3(1.5, 0.8, 1.0), Color(0.32, 0.29, 0.23))
+    _make_hinged_door(Vector3(x - 1.0, 0, z + 5.5), door_width, 2.7, Color(0.22, 0.12, 0.07), "house")
+    if index % 2 == 0:
+        _box(world_root, Vector3(x, 4.42, z), Vector3(1.8, 0.2, 1.8), Color(0.24, 0.22, 0.2), false)
+
+func _make_hinged_door(pos: Vector3, width: float, height: float, door_color: Color, kind: String) -> Node3D:
+    var pivot := Node3D.new()
+    pivot.position = pos
+    pivot.set_meta("open", false)
+    pivot.set_meta("kind", kind)
+    world_root.add_child(pivot)
+    var body := StaticBody3D.new()
+    pivot.add_child(body)
+    var mesh := MeshInstance3D.new()
+    var shape_mesh := BoxMesh.new()
+    shape_mesh.size = Vector3(width, height, 0.16)
+    mesh.mesh = shape_mesh
+    mesh.position = Vector3(width * 0.5, height * 0.5, 0)
+    mesh.material_override = _mat(door_color, 0.58)
+    body.add_child(mesh)
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = shape_mesh.size
+    collision.shape = shape
+    collision.position = mesh.position
+    body.add_child(collision)
+    _box(pivot, Vector3(width - 0.18, height * 0.52, -0.11), Vector3(0.08, 0.08, 0.08), Color(0.82, 0.68, 0.34), false, 0.7)
+    door_pivots.append(pivot)
+    if kind == "apartment":
+        door_pivot = pivot
+    return pivot
+
+func _nearest_door() -> Node3D:
+    var best: Node3D = null
+    var best_distance := 999.0
+    for door in door_pivots:
+        if not is_instance_valid(door): continue
+        var d := player.global_position.distance_to(door.global_position)
+        if d < best_distance:
+            best_distance = d
+            best = door
+    return best if best_distance <= 3.35 else null
 
 func _near_house_door() -> bool:
+    active_door = _nearest_door()
+    return is_instance_valid(active_door)
+
+func _build_station_area() -> void:
+    _box(world_root, Vector3(0, 0.05, -57), Vector3(42, 0.22, 72), Color(0.34, 0.35, 0.35), false)
+    _box(world_root, Vector3(0, 0.12, -57), Vector3(8.5, 0.28, 118), Color(0.22, 0.23, 0.24), false)
     for side in [-1, 1]:
-        for n in range(4):
-            var door_pos := Vector3(float(side) * 13.0, 0, 27.5 - float(n) * 21.0)
-            if player.global_position.distance_to(door_pos) < 3.0:
-                return true
-    return false
+        _box(world_root, Vector3(float(side) * 0.9, 0.34, -57), Vector3(0.18, 0.22, 118), Color(0.12, 0.13, 0.14), false, 0.85)
+    for i in range(58):
+        var z := 0.0 - float(i) * 2.0
+        _box(world_root, Vector3(0, 0.3, z), Vector3(3.2, 0.12, 0.28), Color(0.25, 0.17, 0.11), false)
+    _box(world_root, Vector3(0, 5.2, -57), Vector3(30, 0.38, 68), Color(0.23, 0.28, 0.32), false, 0.35)
+    for x in [-14.0, -7.0, 7.0, 14.0]:
+        _box(world_root, Vector3(x, 2.55, -57), Vector3(0.28, 5.1, 0.28), Color(0.17, 0.2, 0.22), false, 0.65)
+    for z in [ -27.0, -42.0, -57.0, -72.0, -87.0 ]:
+        _box(world_root, Vector3(0, 0.5, z), Vector3(28, 0.22, 0.8), Color(0.72, 0.62, 0.38), false)
+    _box(world_root, Vector3(0, 6.0, -96), Vector3(48, 12, 1.2), Color(0.35, 0.39, 0.42))
+    _box(world_root, Vector3(0, 12.2, -96), Vector3(50, 0.45, 2.0), Color(0.19, 0.23, 0.26), false)
+    for x in range(-20, 21, 5):
+        _box(world_root, Vector3(float(x), 6.2, -95.35), Vector3(3.8, 6.2, 0.08), Color(0.08, 0.25, 0.34), false)
+        _box(world_root, Vector3(float(x), 2.8, -95.25), Vector3(3.8, 0.18, 0.12), Color(0.2, 0.22, 0.23), false)
+    _label3d("ЖЕЛЕЗНОДОРОЖНЫЙ ВОКЗАЛ", Vector3(-12, 10.5, -95.0), 0.5, Color.WHITE)
+    _box(world_root, Vector3(-17, 1.6, -48), Vector3(6, 3.2, 6), Color(0.22, 0.26, 0.29))
+    _box(world_root, Vector3(-17, 3.4, -48), Vector3(6.5, 0.25, 6.5), Color(0.14, 0.17, 0.2), false)
+    _label3d("ПОСТ ОХРАНЫ", Vector3(-19, 4.0, -45), 0.3, Color(1, 0.85, 0.3))
+    _build_train_model(Vector3(0, 0.25, -57), false)
+    _make_ladder(Vector3(3.25, 0.0, -57))
+    for i in range(3):
+        _make_guard(Vector3(-12.0 + float(i) * 12.0, 0, -43.0 - float(i % 2) * 7.0))
+    _label3d("ПЛАТФОРМА • САПСАН", Vector3(-9, 2.6, -27), 0.35, Color.WHITE)
 
 func _make_guard(pos: Vector3) -> void:
-    var guard := Node3D.new()
+    var guard := CharacterBody3D.new()
     guard.position = pos
     guard.set_meta("patrol_origin", pos)
     guard.set_meta("phase", rng.randf_range(0.0, TAU))
+    var capsule := CapsuleShape3D.new()
+    capsule.radius = 0.32
+    capsule.height = 1.8
+    var collision := CollisionShape3D.new()
+    collision.shape = capsule
+    collision.position.y = 0.9
+    guard.add_child(collision)
     world_root.add_child(guard)
     _cylinder(guard, Vector3(0, 0.55, 0), 0.28, 1.1, Color(0.08, 0.12, 0.18))
     var head := MeshInstance3D.new()
@@ -524,31 +632,41 @@ func _make_guard(pos: Vector3) -> void:
 func _update_guards(delta: float) -> void:
     if phase != Phase.TOWN or not is_instance_valid(player): return
     var player_pos := player.global_position
+    if player_pos.z > 8.0:
+        guard_alert = false
     for guard in guards:
         if not is_instance_valid(guard): continue
         var distance := guard.global_position.distance_to(player_pos)
-        if distance < 13.0 and player_pos.z < -5.0:
+        if distance < 15.0 and player_pos.z < -8.0:
             guard_alert = true
-        if guard_alert and player_pos.z < -5.0:
+        var move_dir := Vector3.ZERO
+        if guard_alert and player_pos.z < -8.0 and distance < 42.0:
             var chase := player_pos - guard.global_position
-            chase.y = 0
+            chase.y = 0.0
             if chase.length() > 0.2:
-                guard.global_position += chase.normalized() * 5.2 * delta
+                move_dir = chase.normalized()
                 guard.look_at(Vector3(player_pos.x, guard.global_position.y, player_pos.z), Vector3.UP)
-            if distance < 1.35:
-                _set_phase(Phase.DEAD)
-                return
         else:
             var origin: Vector3 = guard.get_meta("patrol_origin")
             var phase_offset: float = guard.get_meta("phase")
-            guard.position.x = origin.x + sin(world_time * 0.65 + phase_offset) * 2.8
-            guard.position.z = origin.z + cos(world_time * 0.45 + phase_offset) * 1.8
-        if player_pos.z > 8.0:
-            guard_alert = false
+            var patrol_target := origin + Vector3(sin(world_time * 0.45 + phase_offset) * 3.0, 0, cos(world_time * 0.35 + phase_offset) * 2.0)
+            var patrol := patrol_target - guard.global_position
+            patrol.y = 0.0
+            if patrol.length() > 0.25:
+                move_dir = patrol.normalized()
+        guard.velocity.x = move_dir.x * (5.0 if guard_alert else 1.7)
+        guard.velocity.z = move_dir.z * (5.0 if guard_alert else 1.7)
+        guard.velocity.y = -0.1
+        guard.move_and_slide()
+        if distance < 1.35 and guard_alert:
+            _set_phase(Phase.DEAD)
+            return
 
 func _lobby_start() -> void:
     door_opening = false
-    _set_phase(Phase.APARTMENT)
+    return_position = Vector3.ZERO
+    guard_alert = false
+    _set_phase(Phase.TOWN)
 
 func _lobby_cycle_train() -> void:
     selected_train = (selected_train + 1) % train_names.size()
@@ -826,7 +944,7 @@ func _refresh_ui() -> void:
     transfer_button.visible = phase == Phase.TRAIN and speed_kmh > 120.0
     run_button.visible = phase == Phase.FOREST or phase == Phase.TOWN
     jump_button.visible = phase != Phase.DEAD
-    interact_button.visible = phase != Phase.LOBBY
+    interact_button.visible = phase != Phase.LOBBY and _can_interact()
     interact_button.text = _context_action()
     if phase == Phase.DEAD:
         interact_button.text = "РЕСТАРТ"
@@ -841,13 +959,33 @@ func _refresh_ui() -> void:
     lobby_graphics.text = "ГРАФИКА: %s" % (["НИЗКАЯ", "СРЕДНЯЯ", "ВЫСОКАЯ"][graphics_level])
     _update_hud()
 
+func _can_interact() -> bool:
+    if phase == Phase.DEAD or phase == Phase.TRAIN or phase == Phase.FOREST or phase == Phase.BUNKER or phase == Phase.OTHER_TRAIN:
+        return true
+    if phase == Phase.TOWN:
+        if _near_house_door(): return true
+        return player.global_position.distance_to(Vector3(3.25, 0, -57.0)) < 5.5
+    if phase == Phase.APARTMENT:
+        return player.global_position.distance_to(Vector3(17.0, 0, 36.0)) < 3.5
+    if phase == Phase.STATION:
+        return player.global_position.distance_to(Vector3(3.25, 0, -2.0)) < 9.0
+    return false
+
+func _refresh_context_button() -> void:
+    if not is_instance_valid(interact_button) or phase == Phase.LOBBY: return
+    var can_use := _can_interact()
+    interact_button.visible = can_use
+    if can_use:
+        interact_button.text = _context_action()
+
 func _context_action() -> String:
     match phase:
         Phase.LOBBY: return "НАЧАТЬ ИГРУ"
         Phase.APARTMENT: return "ЗАКРЫТЬ ДВЕРЬ" if door_opening else "ОТКРЫТЬ ДВЕРЬ"
         Phase.TOWN:
-            if _near_house_door(): return "ВОЙТИ В ДОМ"
-            if player.global_position.z < -35.0 and absf(player.global_position.x - 3.25) < 8.0: return "ЗАЛЕЗТЬ НА ПОЕЗД"
+            if _near_house_door():
+                return ("ЗАКРЫТЬ ДВЕРЬ" if active_door.get_meta("open", false) else ("ВЫЙТИ НА УЛИЦУ" if active_door.get_meta("kind", "") == "apartment" else "ВОЙТИ В ДОМ"))
+            if player.global_position.distance_to(Vector3(3.25, 0, -57.0)) < 5.5: return "ЗАЛЕЗТЬ НА САПСАН"
             return "ИДТИ К ВОКЗАЛУ ПО СТРЕЛКАМ"
         Phase.HOUSE: return "ВЫЙТИ НА УЛИЦУ"
         Phase.STATION: return "ЗАЛЕЗТЬ НА САПСАН"
@@ -878,9 +1016,11 @@ func _interact() -> void:
                 status_label.text = "ПОДОЙДИ К ВХОДНОЙ ДВЕРИ"
         Phase.TOWN:
             if _near_house_door():
-                return_position = player.global_position
-                _set_phase(Phase.HOUSE)
-            elif player.global_position.z < -35.0 and absf(player.global_position.x - 3.25) < 8.0:
+                var was_open: bool = active_door.get_meta("open", false)
+                active_door.set_meta("open", not was_open)
+                door_opening = not was_open
+                status_label.text = "ДВЕРЬ ОТКРЫТА — ПРОХОДИ ЧЕРЕЗ ПРОЁМ" if not was_open else "ДВЕРЬ ЗАКРЫТА"
+            elif player.global_position.distance_to(Vector3(3.25, 0, -57.0)) < 5.5:
                 speed_kmh = 0.0
                 target_speed_kmh = 0.0
                 stopped_time = 0.0
@@ -891,7 +1031,7 @@ func _interact() -> void:
             else:
                 status_label.text = "ИДИ ПО УЛИЦЕ К Ж/Д ВОКЗАЛУ. СЛЕДУЙ ЗА СТРЕЛКАМИ"
         Phase.HOUSE:
-            _set_phase(Phase.TOWN)
+            status_label.text = "ПОДОЙДИ К ДВЕРИ И ВЫЙДИ ЧЕРЕЗ НЕЁ"
         Phase.STATION:
             if player.global_position.distance_to(Vector3(3.25, 0, -2.0)) < 9.0:
                 speed_kmh = 80.0
@@ -1029,8 +1169,8 @@ func _update_hud() -> void:
         return
     match phase:
         Phase.LOBBY: status_label.text = "ЛОББИ • ВЫБЕРИ ПОЕЗД И КАРТУ"
-        Phase.APARTMENT: status_label.text = "КВАРТИРА • ПОДОЙДИ К ДВЕРИ, ОТКРОЙ ЕЁ И ВЫЙДИ"
-        Phase.TOWN: status_label.text = "УЛИЦЫ • ДО ВОКЗАЛА НЕСКОЛЬКО КВАРТАЛОВ • ОХРАНА РЯДОМ"
+        Phase.APARTMENT: status_label.text = "КВАРТИРА • ОТКРОЙ ДВЕРЬ И ВЫЙДИ НОГАМИ"
+        Phase.TOWN: status_label.text = "ГОРОД • ИДИ ПО УЛИЦЕ К Ж/Д ВОКЗАЛУ • ПРЯЧЬСЯ В ДОМАХ"
         Phase.HOUSE: status_label.text = "ДОМ • ТЫ В УКРЫТИИ ОТ ОХРАНЫ"
         Phase.STATION: status_label.text = "ВОКЗАЛ • Найди лестницу и залезь на Сапсан"
         Phase.TRAIN:
@@ -1041,7 +1181,7 @@ func _update_hud() -> void:
         Phase.OTHER_TRAIN: status_label.text = "ПЕРЕСАДКА • ТБ потерял твой след"
         Phase.DEAD: status_label.text = "ТЫ ПРОИГРАЛ • Нажми рестарт"
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
     if phase == Phase.LOBBY:
         return
     if event is InputEventScreenTouch:
