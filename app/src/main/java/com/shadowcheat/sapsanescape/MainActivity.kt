@@ -7,9 +7,9 @@ import android.view.*
 import kotlin.math.*
 
 class MainActivity : Activity() {
- override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); window.decorView.systemUiVisibility=5894 or 1024 or 512; setContentView(GameView()) }
+ override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); window.decorView.systemUiVisibility=5894 or 1024 or 512; setContentView(GameView(this)) }
 }
-private class GameView : View {
+private class GameView(context: android.content.Context) : View(context) {
  private enum class Scene { FLAT, STATION, TRAIN, FOREST, BUNKER, DEAD }
  private var scene=Scene.FLAT
  private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
