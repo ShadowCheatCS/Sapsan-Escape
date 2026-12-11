@@ -122,17 +122,15 @@ func _process(delta: float) -> void:
                     target_speed_kmh = train_top_speeds[selected_train]
                     status_label.text = "ОТПРАВЛЕНИЕ • СЛЕДУЮЩАЯ СТАНЦИЯ"
             else:
-                var next_stop_distance := 260.0
+                var next_stop_distance := 700.0
                 var distance_to_stop := next_stop_distance - fposmod(route_distance, next_stop_distance)
-                if distance_to_stop < 55.0:
-                    target_speed_kmh = lerpf(0.0, train_top_speeds[selected_train], clampf(distance_to_stop / 55.0, 0.0, 1.0))
-                else:
-                    target_speed_kmh = train_top_speeds[selected_train]
+                var safe_speed := sqrt(maxf(0.0, 2.0 * 8.5 * distance_to_stop)) * 3.6
+                target_speed_kmh = minf(train_top_speeds[selected_train], safe_speed)
             speed_kmh = move_toward(speed_kmh, target_speed_kmh, 34.0 * delta)
             var travelled := (speed_kmh / 3.6) * delta
             train_root.position.z -= travelled
             route_distance += travelled
-            if not station_stop_active and fposmod(route_distance, 260.0) < travelled and speed_kmh <= 2.0:
+            if not station_stop_active and fposmod(route_distance, 700.0) < 1.0 and speed_kmh <= 2.0:
                 station_stop_active = true
                 station_stop_timer = 0.0
                 speed_kmh = 0.0
