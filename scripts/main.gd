@@ -41,6 +41,7 @@ var car_button: Button
 var forest_button: Button
 var transfer_button: Button
 var shake_button: Button
+var mask_stow_button: Button
 var left_button: Button
 var right_button: Button
 var run_button: Button
@@ -592,6 +593,11 @@ func _restart_game() -> void:
     current_car = 1
     running = false
     _set_phase(Phase.APARTMENT)
+
+func _stow_mask() -> void:
+    if phase == Phase.BUNKER and mask_in_hand and not mask_worn:
+        mask_in_hand = false
+        _refresh_ui()
 
 func _go_forest() -> void:
     if phase == Phase.STATION:
