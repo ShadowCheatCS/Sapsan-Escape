@@ -876,6 +876,10 @@ func _build_train() -> void:
     _build_escape_area()
     _label3d("САПСАН • КРЫША", Vector3(-7, 6.0, -2.8), 0.4, Color.WHITE)
     player_on_train = true
+    train_moving = true
+    speed_kmh = 0.0
+    target_speed_kmh = train_top_speeds[selected_train]
+    stopped_time = 0.0
 
 func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
     var train := Node3D.new()
@@ -908,6 +912,15 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
             imported_roof_box.size = Vector3(5.35, 0.30, 39.0)
             imported_roof_shape.shape = imported_roof_box
             imported_roof_body.add_child(imported_roof_shape)
+            # Visible roof walkway sits directly over the collision surface.
+            var roof_deck := MeshInstance3D.new()
+            var roof_deck_mesh := BoxMesh.new()
+            roof_deck_mesh.size = Vector3(5.15, 0.10, 38.6)
+            roof_deck.mesh = roof_deck_mesh
+            roof_deck.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.17, 0)
+            roof_deck.material_override = _mat(Color(0.42, 0.46, 0.49), 0.72, 0.35)
+            roof_deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            train.add_child(roof_deck)
             for side in [-1, 1]:
                 var imported_side_body := AnimatableBody3D.new()
                 imported_side_body.position = Vector3(float(side) * 2.58, TRAIN_ROOF_HEIGHTS[selected_train] - 0.65, 0)
