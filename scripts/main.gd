@@ -390,6 +390,8 @@ func _board_train() -> void:
     if not is_instance_valid(train_root) or player_on_train:
         return
     player.reparent(train_root, true)
+    player.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.20, -13.0)
+    player.velocity = Vector3.ZERO
     player_on_train = true
     phase = Phase.TRAIN
     speed_kmh = 0.0
@@ -895,6 +897,27 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
             train.add_child(real_car)
 
         if roof_walkable:
+            # Imported GLB trains also need real physics surfaces; visuals alone have no collision.
+            var imported_roof_body := AnimatableBody3D.new()
+            imported_roof_body.name = "TrainRoofCollision"
+            imported_roof_body.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train], 0)
+            imported_roof_body.sync_to_physics = true
+            train.add_child(imported_roof_body)
+            var imported_roof_shape := CollisionShape3D.new()
+            var imported_roof_box := BoxShape3D.new()
+            imported_roof_box.size = Vector3(5.35, 0.30, 39.0)
+            imported_roof_shape.shape = imported_roof_box
+            imported_roof_body.add_child(imported_roof_shape)
+            for side in [-1, 1]:
+                var imported_side_body := AnimatableBody3D.new()
+                imported_side_body.position = Vector3(float(side) * 2.58, TRAIN_ROOF_HEIGHTS[selected_train] - 0.65, 0)
+                imported_side_body.sync_to_physics = true
+                train.add_child(imported_side_body)
+                var imported_side_shape := CollisionShape3D.new()
+                var imported_side_box := BoxShape3D.new()
+                imported_side_box.size = Vector3(0.18, 1.25, 38.0)
+                imported_side_shape.shape = imported_side_box
+                imported_side_body.add_child(imported_side_shape)
             pantograph_frame = Node3D.new()
             pantograph_frame.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.08, -10.0)
             train.add_child(pantograph_frame)
@@ -1311,7 +1334,7 @@ func _toggle_rope() -> void:
 
 func _next_car() -> void:
     current_car = current_car % 3 + 1
-    player.global_position.z = float(current_car - 2) * 13.0
+    player.position.z = float(current_car - 2) * 13.0
     status_label.text = "Ты перешёл на вагон %d" % current_car
     _refresh_ui()
 
