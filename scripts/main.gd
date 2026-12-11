@@ -989,7 +989,9 @@ func _context_action() -> String:
         Phase.APARTMENT: return "ЗАКРЫТЬ ДВЕРЬ" if door_opening else "ОТКРЫТЬ ДВЕРЬ"
         Phase.TOWN:
             if _near_house_door():
-                return ("ЗАКРЫТЬ ДВЕРЬ" if active_door.get_meta("open", false) else ("ВЫЙТИ НА УЛИЦУ" if active_door.get_meta("kind", "") == "apartment" else "ВОЙТИ В ДОМ"))
+                if active_door.get_meta("open", false):
+                    return "ЗАКРЫТЬ ДВЕРЬ"
+                return "ОТКРЫТЬ ДВЕРЬ" if active_door.get_meta("kind", "") == "apartment" else "ВОЙТИ В ДОМ"
             if player.global_position.distance_to(Vector3(3.25, 0, -57.0)) < 5.5: return "ЗАЛЕЗТЬ НА САПСАН"
             return "ИДТИ К ВОКЗАЛУ ПО СТРЕЛКАМ"
         Phase.HOUSE: return "ВЫЙТИ НА УЛИЦУ"
