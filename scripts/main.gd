@@ -395,6 +395,8 @@ func _board_train() -> void:
     _refresh_ui()
 
 func _set_phase(next_phase: Phase) -> void:
+    if next_phase != Phase.TRAIN and is_instance_valid(train_root) and player.get_parent() == train_root:
+        player.reparent(self, true)
     phase = next_phase
     if phase != Phase.TRAIN:
         player_on_train = false
@@ -487,6 +489,8 @@ func _build_town() -> void:
         _box(world_root, Vector3(rng.randf_range(-5.4, 5.4), 0.061, crack_z), Vector3(rng.randf_range(0.25, 1.1), 0.012, 0.035), Color(0.12, 0.12, 0.12), false)
     for side in [-1, 1]:
         _box(world_root, Vector3(float(side) * 7.6, 0.04, -22), Vector3(2.0, 0.09, 176), Color(0.58, 0.55, 0.48), false)
+        for slab in range(30):
+            _box(world_root, Vector3(float(side) * 7.6, 0.092, 62.0 - float(slab) * 5.8), Vector3(1.75, 0.025, 0.08), Color(0.43, 0.41, 0.37), false)
         _box(world_root, Vector3(float(side) * 9.0, 0.02, -22), Vector3(0.18, 0.05, 176), Color(0.34, 0.35, 0.33), false)
     _box(world_root, Vector3(0, 0.08, -22), Vector3(0.16, 0.02, 176), Color(0.92, 0.78, 0.28), false)
     for i in range(15):
@@ -637,7 +641,9 @@ func _build_station_area() -> void:
     for i in range(58):
         var z := 0.0 - float(i) * 2.0
         _box(world_root, Vector3(0, 0.3, z), Vector3(3.2, 0.12, 0.28), Color(0.25, 0.17, 0.11), false)
-    _box(world_root, Vector3(0, 5.2, -57), Vector3(30, 0.38, 68), Color(0.23, 0.28, 0.32), false, 0.35)
+    _box(world_root, Vector3(0, 5.2, -57), Vector3(30, 0.38, 68), Color(0.19, 0.23, 0.27), false, 0.35)
+    for canopy_panel in range(10):
+        _box(world_root, Vector3(-13.0 + float(canopy_panel) * 2.9, 5.42, -57), Vector3(2.65, 0.04, 66), Color(0.25, 0.29, 0.32), false, 0.25)
     for x in [-14.0, -7.0, 7.0, 14.0]:
         _box(world_root, Vector3(x, 2.55, -57), Vector3(0.28, 5.1, 0.28), Color(0.17, 0.2, 0.22), false, 0.65)
     for z in [ -27.0, -42.0, -57.0, -72.0, -87.0 ]:
@@ -818,7 +824,7 @@ func _build_station() -> void:
 
 func _make_ladder(pos: Vector3) -> void:
     var ramp_body := StaticBody3D.new()
-    ramp_body.position = pos + Vector3(3.15, 2.05, 0)
+    ramp_body.position = pos + Vector3(2.0, 2.05, 0)
     ramp_body.rotation.z = -0.62
     world_root.add_child(ramp_body)
     var ramp_mesh := MeshInstance3D.new()
@@ -837,7 +843,7 @@ func _make_ladder(pos: Vector3) -> void:
         var rail_mesh := BoxMesh.new()
         rail_mesh.size = Vector3(0.12, 4.2, 0.12)
         rail.mesh = rail_mesh
-        rail.position = pos + Vector3(3.15 + float(side) * 0.82, 2.05, 0)
+        rail.position = pos + Vector3(2.0 + float(side) * 0.82, 2.05, 0)
         rail.rotation.z = -0.62
         rail.material_override = _mat(Color(0.42, 0.46, 0.49), 0.45, 0.75)
         world_root.add_child(rail)
@@ -846,7 +852,7 @@ func _make_ladder(pos: Vector3) -> void:
         var step_mesh := BoxMesh.new()
         step_mesh.size = Vector3(1.35, 0.09, 0.1)
         step.mesh = step_mesh
-        step.position = pos + Vector3(3.15 - float(rung) * 0.39, 0.18 + float(rung) * 0.43, 0)
+        step.position = pos + Vector3(4.7 - float(rung) * 0.675, 0.18 + float(rung) * 0.45, 0)
         step.rotation.z = -0.62
         step.material_override = _mat(Color(0.52, 0.55, 0.57), 0.4, 0.7)
         world_root.add_child(step)
@@ -956,15 +962,29 @@ func _build_forest_backdrop() -> void:
 
 func _tree(pos: Vector3, scale_value: float) -> void:
     var tree_parent: Node3D = scenery_root if is_instance_valid(scenery_root) else world_root
-    _cylinder(tree_parent, pos + Vector3(0, 2.0 * scale_value, 0), 0.28 * scale_value, 4.0 * scale_value, Color(0.24, 0.15, 0.08))
-    var crown := MeshInstance3D.new()
-    var mesh := SphereMesh.new()
-    mesh.radius = 1.8 * scale_value
-    mesh.height = 3.4 * scale_value
-    crown.mesh = mesh
-    crown.position = pos + Vector3(0, 4.0 * scale_value, 0)
-    crown.material_override = _mat(Color(0.07 + rng.randf() * 0.05, 0.22 + rng.randf() * 0.1, 0.1), 1.0)
-    tree_parent.add_child(crown)
+    _cylinder(tree_parent, pos + Vector3(0, 2.0 * scale_value, 0), 0.28 * scale_value, 4.0 * scale_value, Color(0.20, 0.12, 0.065))
+    for branch in range(3):
+        var branch_mesh := MeshInstance3D.new()
+        var branch_shape := CylinderMesh.new()
+        branch_shape.top_radius = 0.035 * scale_value
+        branch_shape.bottom_radius = 0.11 * scale_value
+        branch_shape.height = 1.5 * scale_value
+        branch_mesh.mesh = branch_shape
+        branch_mesh.position = pos + Vector3(cos(float(branch) * TAU / 3.0) * 0.5 * scale_value, 2.8 * scale_value, sin(float(branch) * TAU / 3.0) * 0.5 * scale_value)
+        branch_mesh.rotation.z = cos(float(branch) * TAU / 3.0) * 0.5
+        branch_mesh.rotation.x = sin(float(branch) * TAU / 3.0) * 0.5
+        branch_mesh.material_override = _mat(Color(0.22, 0.13, 0.07), 1.0)
+        tree_parent.add_child(branch_mesh)
+    for crown_index in range(4):
+        var crown := MeshInstance3D.new()
+        var mesh := SphereMesh.new()
+        mesh.radius = (1.25 if crown_index == 0 else 1.05) * scale_value
+        mesh.height = (2.5 if crown_index == 0 else 2.0) * scale_value
+        crown.mesh = mesh
+        var angle := float(crown_index) * TAU / 3.0
+        crown.position = pos + Vector3(cos(angle) * 0.72 * scale_value, (3.5 if crown_index == 0 else 4.25) * scale_value, sin(angle) * 0.72 * scale_value)
+        crown.material_override = _mat(Color(0.045 + rng.randf() * 0.035, 0.18 + rng.randf() * 0.09, 0.065), 1.0)
+        tree_parent.add_child(crown)
 
 func _build_forest() -> void:
     _floor(Color(0.19, 0.24, 0.13), Vector3(110, 0.5, 110))
