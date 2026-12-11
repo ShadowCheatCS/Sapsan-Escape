@@ -458,6 +458,18 @@ func _build_town() -> void:
         arrow.pixel_size = 0.012
         arrow.modulate = Color(1.0, 0.78, 0.08)
         world_root.add_child(arrow)
+    if selected_map == 1:
+        for i in range(24):
+            var tree_z := 22.0 - float(i) * 3.2
+            _tree(Vector3(-10.0, 0, tree_z), rng.randf_range(0.75, 1.15))
+            _tree(Vector3(10.0, 0, tree_z - 1.5), rng.randf_range(0.75, 1.15))
+    elif selected_map == 2:
+        for i in range(8):
+            var lamp_z := 18.0 - float(i) * 9.0
+            _cylinder(world_root, Vector3(-7.8, 2.4, lamp_z), 0.09, 4.8, Color(0.16, 0.18, 0.2))
+            _box(world_root, Vector3(-7.8, 4.85, lamp_z), Vector3(0.65, 0.18, 0.3), Color(0.9, 0.78, 0.46), false)
+            _cylinder(world_root, Vector3(7.8, 2.4, lamp_z), 0.09, 4.8, Color(0.16, 0.18, 0.2))
+            _box(world_root, Vector3(7.8, 4.85, lamp_z), Vector3(0.65, 0.18, 0.3), Color(0.9, 0.78, 0.46), false)
     _box(world_root, Vector3(0, 7.8, -54), Vector3(54, 0.5, 1.0), Color(0.45, 0.48, 0.5), false)
     _box(world_root, Vector3(0, 0.15, -47), Vector3(60, 0.3, 18), Color(0.28, 0.3, 0.32), false)
     _label3d("Ж/Д ВОКЗАЛ • ПОСТ ОХРАНЫ", Vector3(-12, 5.5, -53), 0.45, Color.WHITE)
