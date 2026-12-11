@@ -819,12 +819,12 @@ func _build_station() -> void:
 
 func _make_ladder(pos: Vector3) -> void:
     var ramp_body := StaticBody3D.new()
-    ramp_body.position = pos + Vector3(2.0, 2.2, 0)
+    ramp_body.position = pos + Vector3(2.25, 2.15, 0)
     ramp_body.rotation.z = -0.62
     world_root.add_child(ramp_body)
     var ramp_mesh := MeshInstance3D.new()
     var ramp_shape := BoxShape3D.new()
-    ramp_shape.size = Vector3(6.6, 0.24, 2.0)
+    ramp_shape.size = Vector3(7.4, 0.24, 2.0)
     var ramp_collision := CollisionShape3D.new()
     ramp_collision.shape = ramp_shape
     ramp_body.add_child(ramp_collision)
@@ -836,9 +836,9 @@ func _make_ladder(pos: Vector3) -> void:
     for side in [-1, 1]:
         var rail := MeshInstance3D.new()
         var rail_mesh := BoxMesh.new()
-        rail_mesh.size = Vector3(6.6, 0.12, 0.12)
+        rail_mesh.size = Vector3(7.4, 0.12, 0.12)
         rail.mesh = rail_mesh
-        rail.position = pos + Vector3(5.25, 2.2, float(side) * 0.82)
+        rail.position = pos + Vector3(5.5, 2.15, float(side) * 0.82)
         rail.rotation.z = -0.62
         rail.material_override = _mat(Color(0.42, 0.46, 0.49), 0.45, 0.75)
         world_root.add_child(rail)
@@ -847,7 +847,7 @@ func _make_ladder(pos: Vector3) -> void:
         var step_mesh := BoxMesh.new()
         step_mesh.size = Vector3(0.12, 0.09, 1.5)
         step.mesh = step_mesh
-        step.position = pos + Vector3(4.7 - float(rung) * 0.675, 0.2 + float(rung) * 0.5, 0)
+        step.position = pos + Vector3(5.5 - float(rung) * 0.75, 0.25 + float(rung) * 0.5, 0)
         step.material_override = _mat(Color(0.52, 0.55, 0.57), 0.4, 0.7)
         world_root.add_child(step)
 
