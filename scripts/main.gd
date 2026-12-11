@@ -1363,14 +1363,19 @@ func _interact() -> void:
                     shop_item_index = (shop_item_index+1)%shop_items.size()
                 else: status_label.text = "НЕ ХВАТАЕТ ДЕНЕГ • НУЖНО %d ₽" % int(item.price)
             elif _near_house_door():
-                current_house_id = int(active_door.get_meta("house_id",0))
-                return_door_position = active_door.global_position
-                var outward: Vector3 = (player.global_position - active_door.global_position).normalized()
-                if outward.length() < 0.1: outward = Vector3(0, 0, 1)
-                return_position = active_door.global_position + outward * 7.0
-                return_position.y = 0.02
-                _set_phase(Phase.HOUSE)
-                status_label.text = "ЧУЖОЙ ДОМ • ОБЫЩИ КОМНАТЫ И ВЫХОДИ"
+                if active_door.get_meta("kind", "") == "apartment":
+                    var is_open: bool = active_door.get_meta("open", false)
+                    active_door.set_meta("open", not is_open)
+                    status_label.text = "ДВЕРЬ КВАРТИРЫ ОТКРЫТА • ВЫХОДИ НА УЛИЦУ" if not is_open else "ДВЕРЬ КВАРТИРЫ ЗАКРЫТА"
+                else:
+                    current_house_id = int(active_door.get_meta("house_id",0))
+                    return_door_position = active_door.global_position
+                    var outward: Vector3 = (player.global_position - active_door.global_position).normalized()
+                    if outward.length() < 0.1: outward = Vector3(0, 0, 1)
+                    return_position = active_door.global_position + outward * 7.0
+                    return_position.y = 0.02
+                    _set_phase(Phase.HOUSE)
+                    status_label.text = "ЧУЖОЙ ДОМ • ОБЫЩИ КОМНАТЫ И ВЫХОДИ"
             else: status_label.text = "ИССЛЕДУЙ ГОРОД • ИЩИ ДОМА И ОРУЖЕЙНЫЙ МАГАЗИН"
         Phase.HOUSE:
             if player.global_position.distance_to(Vector3(0,0,8.0)) < 5.0:
