@@ -636,11 +636,6 @@ func _build_station_area() -> void:
     for tie in range(58):
         _box(world_root, Vector3(0, 0.27, -1.0 - float(tie) * 2.0), Vector3(3.6, 0.12, 0.32), Color(0.24, 0.16, 0.11), false)
     _box(world_root, Vector3(0, 0.12, -57), Vector3(8.5, 0.28, 118), Color(0.22, 0.23, 0.24), false)
-    for side in [-1, 1]:
-        _box(world_root, Vector3(float(side) * 0.9, 0.34, -57), Vector3(0.18, 0.22, 118), Color(0.12, 0.13, 0.14), false, 0.85)
-    for i in range(58):
-        var z := 0.0 - float(i) * 2.0
-        _box(world_root, Vector3(0, 0.3, z), Vector3(3.2, 0.12, 0.28), Color(0.25, 0.17, 0.11), false)
     _box(world_root, Vector3(0, 5.2, -57), Vector3(30, 0.38, 68), Color(0.19, 0.23, 0.27), false, 0.35)
     for canopy_panel in range(10):
         _box(world_root, Vector3(-13.0 + float(canopy_panel) * 2.9, 5.42, -57), Vector3(2.65, 0.04, 66), Color(0.25, 0.29, 0.32), false, 0.25)
@@ -841,9 +836,9 @@ func _make_ladder(pos: Vector3) -> void:
     for side in [-1, 1]:
         var rail := MeshInstance3D.new()
         var rail_mesh := BoxMesh.new()
-        rail_mesh.size = Vector3(0.12, 4.2, 0.12)
+        rail_mesh.size = Vector3(6.6, 0.12, 0.12)
         rail.mesh = rail_mesh
-        rail.position = pos + Vector3(2.0 + float(side) * 0.82, 2.2, 0)
+        rail.position = pos + Vector3(5.25, 2.2, float(side) * 0.82)
         rail.rotation.z = -0.62
         rail.material_override = _mat(Color(0.42, 0.46, 0.49), 0.45, 0.75)
         world_root.add_child(rail)
@@ -888,7 +883,7 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
                 train.add_child(roof_body)
                 var roof_collision := CollisionShape3D.new()
                 var roof_shape := BoxShape3D.new()
-                roof_shape.size = Vector3(4.4, 0.18, 8.4)
+                roof_shape.size = Vector3(5.2, 0.18, 8.4)
                 roof_collision.shape = roof_shape
                 roof_body.add_child(roof_collision)
         if roof_walkable:
