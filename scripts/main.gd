@@ -596,9 +596,8 @@ func _build_district_building(center: Vector3, wall_color: Color, wooden: bool, 
         _box(world_root,Vector3(x,y,z-d*0.5),Vector3(w,3,0.34),wall_color)
         _box(world_root,Vector3(x-w*0.5,y,z),Vector3(0.34,3,d),wall_color)
         _box(world_root,Vector3(x+w*0.5,y,z),Vector3(0.34,3,d),wall_color)
-        _box(world_root,Vector3(x,y,z+d*0.5),Vector3(w*0.36,3,0.34),wall_color)
-        _box(world_root,Vector3(x-w*0.32,y,z+d*0.5),Vector3(w*0.30,3,0.34),wall_color)
-        _box(world_root,Vector3(x+w*0.32,y,z+d*0.5),Vector3(w*0.30,3,0.34),wall_color)
+        _box(world_root,Vector3(x-5.0,y,z+d*0.5),Vector3(7.0,3,0.34),wall_color)
+        _box(world_root,Vector3(x+5.0,y,z+d*0.5),Vector3(7.0,3,0.34),wall_color)
         for wx in [-5.0,0.0,5.0]:
             _box(world_root,Vector3(x+wx,y+0.25,z+d*0.5+0.19),Vector3(1.7,1.25,0.08),Color(0.055,0.19,0.27),false)
             _box(world_root,Vector3(x+wx,y-0.55,z+d*0.5+0.24),Vector3(2,0.10,0.35),Color(0.26,0.22,0.17),false)
