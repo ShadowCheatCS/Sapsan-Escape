@@ -222,6 +222,7 @@ func _make_ui() -> void:
     add_child(layer)
     ui = Control.new()
     ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(ui)
     status_label = Label.new()
     status_label.position = Vector2(24, 18)
