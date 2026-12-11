@@ -18,6 +18,8 @@ var threat := 0.0
 var pantograph_down := false
 var pantograph_shaking := false
 var pantograph_frame: Node3D
+var rope_visual: MeshInstance3D
+var rope_mesh: ImmediateMesh
 var rope_fixed := false
 var mask_owned := false
 var mask_in_hand := false
@@ -103,6 +105,18 @@ func _physics_process(delta: float) -> void:
     if phase == Phase.TRAIN and player_on_train:
         player.global_position.x = clampf(player.global_position.x, -2.2, 2.2)
         player.global_position.z = clampf(player.global_position.z, -19.0, 19.0)
+    if phase == Phase.TRAIN and rope_fixed:
+        if not is_instance_valid(rope_visual):
+            rope_mesh = ImmediateMesh.new()
+            rope_visual = MeshInstance3D.new()
+            rope_visual.mesh = rope_mesh
+            rope_visual.material_override = _mat(Color(0.08, 0.07, 0.06), 0.9)
+            world_root.add_child(rope_visual)
+        rope_mesh.clear_surfaces()
+        rope_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+        rope_mesh.surface_add_vertex(player.global_position + Vector3(0, 1.25, 0))
+        rope_mesh.surface_add_vertex(Vector3(0, 4.25, -13))
+        rope_mesh.surface_end()
     if is_instance_valid(pantograph_frame):
         if pantograph_shaking:
             pantograph_frame.rotation.z = sin(world_time * 7.0) * 0.24
@@ -635,6 +649,10 @@ func _toggle_pantograph() -> void:
 
 func _toggle_rope() -> void:
     rope_fixed = not rope_fixed
+    if not rope_fixed and is_instance_valid(rope_visual):
+        rope_visual.queue_free()
+        rope_visual = null
+        rope_mesh = null
     _refresh_ui()
 
 func _next_car() -> void:
