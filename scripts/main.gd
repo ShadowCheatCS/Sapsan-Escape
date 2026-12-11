@@ -4,6 +4,8 @@ enum Phase { APARTMENT, STATION, TRAIN, FOREST, BUNKER, OTHER_TRAIN, DEAD }
 
 var phase: Phase = Phase.APARTMENT
 var world_root: Node3D
+var scenery_root: Node3D
+var tb_node: Node3D
 var player: CharacterBody3D
 var camera: Camera3D
 var move_axis := Vector2.ZERO
@@ -60,6 +62,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
     world_time += delta
     if phase == Phase.TRAIN:
+        if is_instance_valid(scenery_root) and speed_kmh > 1.0:
+            scenery_root.position.z = fposmod(scenery_root.position.z + minf(speed_kmh / 800.0, 35.0) * delta, 70.0) - 35.0
         if speed_kmh <= 1.0:
             stopped_time += delta
             threat = minf(1.0, threat + delta * 0.012)
@@ -97,6 +101,13 @@ func _physics_process(delta: float) -> void:
     if phase == Phase.TRAIN and player_on_train:
         player.global_position.x = clampf(player.global_position.x, -12.0, 12.0)
         player.global_position.z = clampf(player.global_position.z, -3.2, 3.2)
+    if phase == Phase.FOREST and is_instance_valid(tb_node):
+        var chase := player.global_position - tb_node.global_position
+        chase.y = 0.0
+        if chase.length() > 0.1:
+            tb_node.global_position += chase.normalized() * (1.7 if not mask_worn else 0.8) * delta
+        if tb_node.global_position.distance_to(player.global_position) < 1.35:
+            _set_phase(Phase.DEAD)
     if look_delta.length() > 0.0:
         yaw -= look_delta.x * 0.004
         pitch = clampf(pitch - look_delta.y * 0.003, -1.15, 1.15)
@@ -124,6 +135,20 @@ func _make_player() -> void:
     camera.current = true
     camera.fov = 78.0
     player.add_child(camera)
+    var arm_l := MeshInstance3D.new()
+    var arm_mesh_l := BoxMesh.new()
+    arm_mesh_l.size = Vector3(0.18, 0.48, 0.2)
+    arm_l.mesh = arm_mesh_l
+    arm_l.position = Vector3(-0.34, -0.42, -0.55)
+    arm_l.material_override = _mat(Color(0.16, 0.24, 0.34))
+    camera.add_child(arm_l)
+    var arm_r := MeshInstance3D.new()
+    var arm_mesh_r := BoxMesh.new()
+    arm_mesh_r.size = Vector3(0.18, 0.48, 0.2)
+    arm_r.mesh = arm_mesh_r
+    arm_r.position = Vector3(0.34, -0.42, -0.55)
+    arm_r.material_override = _mat(Color(0.16, 0.24, 0.34))
+    camera.add_child(arm_r)
     add_child(player)
 
 func _make_ui() -> void:
@@ -340,6 +365,15 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
             for wheel in range(2):
                 _cylinder(train, Vector3(float(side) * 2.15, 0.5, z - 3.8 + float(wheel) * 7.2), 0.58, 0.34, Color(0.09, 0.1, 0.11))
     _box(train, Vector3(0, 2.0, -20.0), Vector3(5.7, 3.0, 1.5), Color(0.76, 0.8, 0.82))
+    var nose := MeshInstance3D.new()
+    var nose_mesh := SphereMesh.new()
+    nose_mesh.radius = 2.7
+    nose_mesh.height = 3.2
+    nose.mesh = nose_mesh
+    nose.scale = Vector3(1.0, 0.62, 1.35)
+    nose.position = Vector3(0, 2.0, -20.7)
+    nose.material_override = _mat(Color(0.82, 0.85, 0.86), 0.35, 0.08)
+    train.add_child(nose)
     _box(train, Vector3(0, 3.83, -13.0), Vector3(1.2, 0.22, 4.0), Color(0.14, 0.16, 0.18), false, 0.6)
     if roof_walkable:
         _box(train, Vector3(0, 4.0, 0), Vector3(5.4, 0.16, 38), Color(0.67, 0.7, 0.72), true)
@@ -349,6 +383,8 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
         _box(train, Vector3(0, 4.55, -3.5), Vector3(3.5, 0.12, 0.15), Color(0.12, 0.13, 0.14), false, 0.8)
 
 func _build_forest_backdrop() -> void:
+    scenery_root = Node3D.new()
+    world_root.add_child(scenery_root)
     for i in range(50):
         var x := rng.randf_range(-45, 45)
         var z := rng.randf_range(-35, 35)
@@ -357,7 +393,8 @@ func _build_forest_backdrop() -> void:
         _tree(Vector3(x, 0, z), rng.randf_range(0.8, 1.5))
 
 func _tree(pos: Vector3, scale_value: float) -> void:
-    _cylinder(world_root, pos + Vector3(0, 2.0 * scale_value, 0), 0.28 * scale_value, 4.0 * scale_value, Color(0.24, 0.15, 0.08))
+    var tree_parent: Node3D = scenery_root if is_instance_valid(scenery_root) else world_root
+    _cylinder(tree_parent, pos + Vector3(0, 2.0 * scale_value, 0), 0.28 * scale_value, 4.0 * scale_value, Color(0.24, 0.15, 0.08))
     var crown := MeshInstance3D.new()
     var mesh := SphereMesh.new()
     mesh.radius = 1.8 * scale_value
@@ -365,7 +402,7 @@ func _tree(pos: Vector3, scale_value: float) -> void:
     crown.mesh = mesh
     crown.position = pos + Vector3(0, 4.0 * scale_value, 0)
     crown.material_override = _mat(Color(0.07 + rng.randf() * 0.05, 0.22 + rng.randf() * 0.1, 0.1), 1.0)
-    world_root.add_child(crown)
+    tree_parent.add_child(crown)
 
 func _build_forest() -> void:
     _floor(Color(0.19, 0.24, 0.13), Vector3(110, 0.5, 110))
@@ -380,6 +417,7 @@ func _build_forest() -> void:
 func _spawn_tb(pos: Vector3) -> void:
     var monster := Node3D.new()
     monster.name = "TB"
+    tb_node = monster
     monster.position = pos
     world_root.add_child(monster)
     _box(monster, Vector3(0, 1.0, 0), Vector3(0.9, 2.0, 0.55), Color(0.12, 0.12, 0.14), false)
