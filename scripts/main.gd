@@ -98,7 +98,6 @@ func _process(delta: float) -> void:
             var open_now: bool = door.get_meta("open", false)
             door.rotation.y = move_toward(door.rotation.y, 1.42 if open_now else 0.0, delta * 3.2)
     if phase == Phase.TOWN:
-        _update_guards(delta)
         _refresh_context_button()
     if phase == Phase.TRAIN:
         target_speed_kmh = clampf(target_speed_kmh, 0.0, train_top_speeds[selected_train])
@@ -177,6 +176,8 @@ func _physics_process(delta: float) -> void:
         player.rotation.y = yaw
         camera.rotation.x = pitch
         look_delta = Vector2.ZERO
+    if phase == Phase.TOWN:
+        _update_guards(delta)
 
 func _make_world_root() -> void:
     world_root = Node3D.new()
@@ -638,7 +639,11 @@ func _update_guards(delta: float) -> void:
         if not is_instance_valid(guard): continue
         var distance := guard.global_position.distance_to(player_pos)
         if distance < 15.0 and player_pos.z < -8.0:
-            guard_alert = true
+            var sight_query := PhysicsRayQueryParameters3D.create(guard.global_position + Vector3(0, 1.35, 0), player_pos + Vector3(0, 1.0, 0))
+            sight_query.exclude = [guard.get_rid()]
+            var sight_hit := get_world_3d().direct_space_state.intersect_ray(sight_query)
+            if sight_hit.get("collider") == player:
+                guard_alert = true
         var move_dir := Vector3.ZERO
         if guard_alert and player_pos.z < -8.0 and distance < 42.0:
             var chase := player_pos - guard.global_position
