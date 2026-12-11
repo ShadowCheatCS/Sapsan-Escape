@@ -348,7 +348,27 @@ func _build_station() -> void:
         _box(world_root, Vector3(x, 2.5, -10), Vector3(0.22, 5, 0.22), Color(0.12, 0.16, 0.19), false)
     _build_train_model(Vector3(0, 0.25, -2.0), false)
     _box(world_root, Vector3(-7, 0.3, 4), Vector3(1.4, 0.6, 1.4), Color(0.65, 0.66, 0.67))
+    _make_ladder(Vector3(3.25, 0.0, -2.0))
     _label3d("ВОКЗАЛ • ПЛАТФОРМА", Vector3(-10, 4, -10), 0.42, Color.WHITE)
+
+func _make_ladder(pos: Vector3) -> void:
+    for side in [-1, 1]:
+        var rail := MeshInstance3D.new()
+        var rail_mesh := BoxMesh.new()
+        rail_mesh.size = Vector3(0.12, 4.2, 0.12)
+        rail.mesh = rail_mesh
+        rail.position = pos + Vector3(float(side) * 0.65, 1.9, 0)
+        rail.rotation.z = -0.12
+        rail.material_override = _mat(Color(0.42, 0.46, 0.49), 0.45, 0.75)
+        world_root.add_child(rail)
+    for rung in range(9):
+        var step := MeshInstance3D.new()
+        var step_mesh := BoxMesh.new()
+        step_mesh.size = Vector3(1.35, 0.09, 0.1)
+        step.mesh = step_mesh
+        step.position = pos + Vector3(0, 0.35 + float(rung) * 0.43, 0)
+        step.material_override = _mat(Color(0.52, 0.55, 0.57), 0.4, 0.7)
+        world_root.add_child(step)
 
 func _build_train() -> void:
     _floor(Color(0.16, 0.18, 0.19), Vector3(100, 0.5, 100))
@@ -501,7 +521,8 @@ func _context_action() -> String:
                 return "ПРЫГНУТЬ НА ДРУГОЙ ПОЕЗД" if player.global_position.distance_to(transfer_train_pos) < 10.0 else "БЕЖАТЬ К ДРУГОМУ ПОЕЗДУ"
             return "ВОЙТИ В БУНКЕР" if player.global_position.distance_to(Vector3(forest_bunker_x, 0, 0)) < 6.5 else "БЕЖАТЬ К УКРЫТИЮ"
         Phase.BUNKER:
-            if not mask_owned: return "ВЗЯТЬ ПРОТИВОГАЗ"
+            if not mask_owned:
+                return "ВЗЯТЬ ПРОТИВОГАЗ" if player.global_position.distance_to(Vector3(5, 0, -2)) < 3.5 else "ПОДОЙТИ К ПРОТИВОГАЗУ"
             if not mask_in_hand: return "ВЗЯТЬ В РУКУ"
             if not mask_worn: return "НАДЕТЬ ПРОТИВОГАЗ"
             return "ВЫЙТИ ИЗ БУНКЕРА"
@@ -512,12 +533,19 @@ func _context_action() -> String:
 func _interact() -> void:
     match phase:
         Phase.APARTMENT:
-            _set_phase(Phase.STATION)
+            if player.global_position.distance_to(Vector3(0, 0, 5.15)) < 3.5:
+                _set_phase(Phase.STATION)
+            else:
+                status_label.text = "Подойди к входной двери!"
         Phase.STATION:
-            speed_kmh = 80.0
-            stopped_time = 0.0
-            threat = 0.0
-            _set_phase(Phase.TRAIN)
+            if player.global_position.distance_to(Vector3(3.25, 0, -2.0)) < 5.0:
+                speed_kmh = 80.0
+                stopped_time = 0.0
+                threat = 0.0
+                current_car = 1
+                _set_phase(Phase.TRAIN)
+            else:
+                status_label.text = "Найди лестницу у поезда и подойди к ней!"
         Phase.TRAIN:
             if speed_kmh <= 1.0:
                 _set_phase(Phase.STATION)
@@ -535,7 +563,10 @@ func _interact() -> void:
                 status_label.text = "Бункер впереди — беги к нему!"
         Phase.BUNKER:
             if not mask_owned:
-                mask_owned = true
+                if player.global_position.distance_to(Vector3(5, 0, -2)) < 3.5:
+                    mask_owned = true
+                else:
+                    status_label.text = "Противогаз на полке справа!"
             elif not mask_in_hand:
                 mask_in_hand = true
             elif not mask_worn:
