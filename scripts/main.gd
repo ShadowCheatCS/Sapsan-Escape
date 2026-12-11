@@ -13,6 +13,9 @@ var look_delta := Vector2.ZERO
 var yaw := 0.0
 var pitch := -0.08
 var speed_kmh := 80.0
+var target_speed_kmh := 80.0
+var door_open := false
+var door_angle := 0.0
 var stopped_time := 0.0
 var threat := 0.0
 var pantograph_down := false
@@ -68,8 +71,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
     world_time += delta
     if phase == Phase.TRAIN:
+        speed_kmh = move_toward(speed_kmh, target_speed_kmh, 28.0 * delta)
         if is_instance_valid(scenery_root) and speed_kmh > 1.0:
-            scenery_root.position.z = fposmod(scenery_root.position.z + minf(speed_kmh / 800.0, 35.0) * delta, 70.0) - 35.0
+            var world_speed := speed_kmh / 10.8
+            scenery_root.position.z = fposmod(scenery_root.position.z + world_speed * delta, 70.0) - 35.0
         if speed_kmh <= 1.0:
             stopped_time += delta
             threat = minf(1.0, threat + delta * 0.012)
@@ -191,9 +196,11 @@ func _make_ui() -> void:
     ui.add_child(status_label)
     speed_slider = HSlider.new()
     speed_slider.min_value = 0
-    speed_slider.max_value = 10000000
+    speed_slider.max_value = 300
     speed_slider.step = 1
+    speed_slider.custom_minimum_size = Vector2(360, 42)
     speed_slider.value = speed_kmh
+    speed_slider.editable = phase == Phase.TRAIN
     speed_slider.position = Vector2(360, 24)
     speed_slider.size = Vector2(540, 34)
     speed_slider.value_changed.connect(_on_speed_changed)
@@ -310,6 +317,7 @@ func _add_lighting() -> void:
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_color = Color(0.62, 0.68, 0.75)
     environment.ambient_light_energy = 0.65
+    environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.environment = environment
     world_root.add_child(env)
     var sun := DirectionalLight3D.new()
@@ -567,7 +575,7 @@ func _refresh_ui() -> void:
     transfer_button.visible = phase == Phase.TRAIN and speed_kmh > 120.0
     run_button.visible = phase == Phase.FOREST
     jump_button.visible = phase != Phase.DEAD
-    interact_button.visible = phase != Phase.DEAD
+    interact_button.visible = true
     interact_button.text = _context_action()
     if phase == Phase.DEAD:
         interact_button.text = "РЕСТАРТ"
@@ -606,6 +614,7 @@ func _interact() -> void:
         Phase.STATION:
             if player.global_position.distance_to(Vector3(3.25, 0, -2.0)) < 9.0:
                 speed_kmh = 80.0
+                target_speed_kmh = 80.0
                 stopped_time = 0.0
                 threat = 0.0
                 current_car = 1
@@ -656,6 +665,7 @@ func _interact() -> void:
 
 func _restart_game() -> void:
     speed_kmh = 80.0
+    target_speed_kmh = 80.0
     stopped_time = 0.0
     threat = 0.0
     pantograph_down = false
@@ -728,7 +738,7 @@ func _move_back() -> void:
     move_axis.y = 0.0
 
 func _on_speed_changed(value: float) -> void:
-    speed_kmh = clampf(value, 0.0, 10000000.0)
+    target_speed_kmh = clampf(value, 0.0, 300.0)
 
 func _update_hud() -> void:
     if not is_instance_valid(status_label):
@@ -737,7 +747,7 @@ func _update_hud() -> void:
         Phase.APARTMENT: status_label.text = "КВАРТИРА • Подойди к двери и выходи на вокзал"
         Phase.STATION: status_label.text = "ВОКЗАЛ • Найди лестницу и залезь на Сапсан"
         Phase.TRAIN:
-            status_label.text = "СКОРОСТЬ: %s км/ч   |   ТБ: %d%%   |   ВАГОН %d/3" % [str(int(speed_kmh)), int(threat * 100.0), current_car]
+            status_label.text = "САПСАН • %d км/ч / 300   |   ТБ: %d%%   |   ВАГОН %d/3" % [int(speed_kmh), int(threat * 100.0), current_car]
         Phase.FOREST: status_label.text = "ЛЕС • Найди случайное бомбоубежище и спрячься"
         Phase.BUNKER:
             status_label.text = "БОМБОУБЕЖИЩЕ • ПРОТИВОГАЗ: %s" % ("НАДЕТ" if mask_worn else ("В РУКЕ" if mask_in_hand else ("ЕСТЬ" if mask_owned else "НА ПОЛКЕ")))
