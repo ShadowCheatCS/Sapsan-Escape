@@ -565,9 +565,9 @@ func _build_town() -> void:
                 for hz in range(2):
                     var px := cx + (-15.0 if hx == 0 else 15.0)
                     var pz := cz + (-15.0 if hz == 0 else 15.0)
-                    var idx := abs(bx*7+bz*3+hx*2+hz)
-                    var wood := district == "ДЕРЕВЯННЫЙ КВАРТАЛ" or idx%4 == 0
-                    var color: Color = timber[idx%timber.size()] if wood else stone[idx%stone.size()]
+                    var idx: int = abs(bx*7+bz*3+hx*2+hz)
+                    var wood: bool = (district == "ДЕРЕВЯННЫЙ КВАРТАЛ") or (idx % 4 == 0)
+                    var color: Color = timber[idx % timber.size()] if wood else stone[idx % stone.size()]
                     _build_district_building(Vector3(px,0,pz),color,wood,idx)
     _build_apartment_block()
     _build_city_shop(Vector3(7,0,18))
