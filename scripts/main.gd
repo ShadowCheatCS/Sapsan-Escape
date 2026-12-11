@@ -444,7 +444,7 @@ func _build_town() -> void:
         for n in range(4):
             var z := 22.0 - float(n) * 21.0
             var x := float(side) * 13.0
-            var house_color := [Color(0.65, 0.56, 0.46), Color(0.55, 0.61, 0.64), Color(0.69, 0.64, 0.53)][(n + selected_map) % 3]
+            var house_color: Color = [Color(0.65, 0.56, 0.46), Color(0.55, 0.61, 0.64), Color(0.69, 0.64, 0.53)][(n + selected_map) % 3]
             _box(world_root, Vector3(x, 2.2, z), Vector3(9, 4.4, 11), house_color)
             _box(world_root, Vector3(x, 4.55, z), Vector3(9.8, 0.35, 11.8), Color(0.22, 0.19, 0.17), false)
             _box(world_root, Vector3(x, 1.35, z + 5.55), Vector3(1.7, 2.7, 0.12), Color(0.22, 0.12, 0.07), false)
@@ -634,7 +634,7 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
     var train := Node3D.new()
     train.position = origin
     world_root.add_child(train)
-    var shell_color := [Color(0.79, 0.82, 0.83), Color(0.76, 0.85, 0.91), Color(0.77, 0.78, 0.73), Color(0.2, 0.23, 0.27)][selected_train]
+    var shell_color: Color = [Color(0.79, 0.82, 0.83), Color(0.76, 0.85, 0.91), Color(0.77, 0.78, 0.73), Color(0.2, 0.23, 0.27)][selected_train]
     for car in range(3):
         var z := float(car) * 13.0 - 13.0
         _box(train, Vector3(0, 2.0, z), Vector3(5.6, 3.4, 12.5), shell_color)
