@@ -21,8 +21,8 @@ var lobby_resolution: Button
 var lobby_graphics: Button
 var lobby_back: Button
 var lobby_settings_open := false
-var train_names := ["САПСАН", "ЛАСТОЧКА", "ЭЛЕКТРИЧКА", "ГРУЗОВОЙ"]
-var train_top_speeds := [300.0, 160.0, 120.0, 90.0]
+var train_names := ["САПСАН", "ЛАСТОЧКА", "ЭЛЕКТРИЧКА", "ЧС7", "ГРУЗОВОЙ", "МЕТРО", "ПАРОВОЗ", "ДИЗЕЛЬ-ПОЕЗД"]
+var train_top_speeds := [300.0, 160.0, 120.0, 160.0, 90.0, 100.0, 80.0, 120.0]
 var world_root: Node3D
 var scenery_root: Node3D
 var tb_node: Node3D
@@ -634,12 +634,12 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
     var train := Node3D.new()
     train.position = origin
     world_root.add_child(train)
-    var shell_color: Color = [Color(0.79, 0.82, 0.83), Color(0.76, 0.85, 0.91), Color(0.77, 0.78, 0.73), Color(0.2, 0.23, 0.27)][selected_train]
+    var shell_color: Color = [Color(0.79, 0.82, 0.83), Color(0.76, 0.85, 0.91), Color(0.77, 0.78, 0.73), Color(0.2, 0.23, 0.27), Color(0.28, 0.3, 0.32), Color(0.66, 0.7, 0.72), Color(0.12, 0.14, 0.16), Color(0.34, 0.38, 0.4)][selected_train]
     for car in range(3):
         var z := float(car) * 13.0 - 13.0
         _box(train, Vector3(0, 2.0, z), Vector3(5.6, 3.4, 12.5), shell_color)
         _box(train, Vector3(0, 3.77, z), Vector3(5.5, 0.18, 12.3), Color(0.69, 0.73, 0.75))
-        var stripe_colors := [Color(0.72, 0.04, 0.08), Color(0.05, 0.32, 0.62), Color(0.12, 0.48, 0.28), Color(0.32, 0.34, 0.37)]
+        var stripe_colors := [Color(0.72, 0.04, 0.08), Color(0.05, 0.32, 0.62), Color(0.12, 0.48, 0.28), Color(0.32, 0.34, 0.37), Color(0.52, 0.55, 0.58), Color(0.06, 0.28, 0.58), Color(0.08, 0.09, 0.1), Color(0.58, 0.28, 0.08)]
         _box(train, Vector3(0, 1.0, z), Vector3(5.62, 0.22, 12.45), stripe_colors[selected_train], false)
         for side in [-1, 1]:
             for win in range(4):
@@ -662,11 +662,13 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
         commuter_front.size = Vector3(5.2, 2.7, 1.9)
         nose.mesh = commuter_front
         nose.scale = Vector3.ONE
-    elif selected_train == 3:
-        var freight_front := BoxMesh.new()
-        freight_front.size = Vector3(5.6, 3.0, 2.3)
-        nose.mesh = freight_front
+    elif selected_train == 3 or selected_train == 4 or selected_train == 5 or selected_train == 7:
+        var alternate_front := BoxMesh.new()
+        alternate_front.size = Vector3(5.6, 3.0, 2.3) if selected_train == 4 else Vector3(5.1, 2.6, 1.7)
+        nose.mesh = alternate_front
         nose.scale = Vector3.ONE
+    elif selected_train == 6:
+        nose.scale = Vector3(1.0, 0.95, 0.9)
     nose.position = Vector3(0, 2.0, -20.7)
     nose.material_override = _mat(Color(0.82, 0.85, 0.86), 0.35, 0.08)
     train.add_child(nose)
