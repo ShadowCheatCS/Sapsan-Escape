@@ -179,6 +179,7 @@ func _make_ui() -> void:
     run_button = _add_button("БЕГ", Vector2(24, 475), Vector2(100, 46), _toggle_run)
     interact_button = _add_button("ВЗАИМОДЕЙСТВИЕ", Vector2(1000, 600), Vector2(250, 76), _interact)
     panto_button = _add_button("ОПУСТИТЬ ПАНТОГРАФ", Vector2(970, 500), Vector2(280, 58), _toggle_pantograph)
+    panto_button.pressed.disconnect(_toggle_pantograph)
     panto_button.button_down.connect(_set_pantograph_down.bind(true))
     panto_button.button_up.connect(_set_pantograph_down.bind(false))
     rope_button = _add_button("ПРИВЯЗАТЬ ВЕРЁВКУ", Vector2(970, 430), Vector2(280, 58), _toggle_rope)
