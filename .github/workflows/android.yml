@@ -42,6 +42,7 @@ jobs:
           [resource]
           export/android/java_sdk_path = "$JAVA_HOME"
           export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/adb = "$ANDROID_HOME/platform-tools/adb"
           EOF
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - name: Validate Godot project
@@ -58,7 +59,11 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/SapsanEscape.apk
+          set -o pipefail
+          godot --headless --verbose --path . --export-debug "Android" build/SapsanEscape.apk 2>&1 | tee /tmp/godot-export.log
+          if grep -E "ERROR:|Error:" /tmp/godot-export.log; then
+            exit 1
+          fi
           test -s build/SapsanEscape.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
