@@ -1,7 +1,19 @@
 # Сапсан: Побег от ТБ
 
-Android prototype in Kotlin with vector-drawn scenes and touch controls. Landscape orientation.
+Мобильная 3D survival/escape-игра на Godot 4.4.1, вид от первого лица, альбомная ориентация.
 
-GitHub Actions builds a debug APK on every push and manual dispatch. Download the APK artifact from a successful Build Android APK run.
+## Текущая игровая основа
+- Переход из квартиры на вокзал и на крышу Сапсана.
+- Три вагона и перемещение между ними.
+- Регулируемая скорость поезда от 1 до 10 000 000 км/ч.
+- Пантограф: опускание и раскачивание; крепление верёвки.
+- ТБ преследует игрока, если поезд стоит слишком долго.
+- Побег в лес, случайное положение бомбоубежища, преследование ТБ.
+- Противогаз: подобрать, взять в руку, надеть.
+- Прыжок на другой поезд на скорости.
+- Сенсорное управление и рестарт.
 
-Prototype flow: apartment → station → train, speed slider, pantograph, forest, bunker and game-over/restart loop.
+## Сборка APK
+GitHub Actions устанавливает Godot 4.4.1, Android SDK и соответствующие export templates, затем экспортирует debug APK. Скачивать артефакт можно только из успешного запуска workflow.
+
+Проект пока развивается: геометрия и материалы создаются процедурно; для финального визуального качества ещё нужны отдельные детализированные модели, анимации персонажей, звуковое оформление и полноценное тестирование на телефоне.
