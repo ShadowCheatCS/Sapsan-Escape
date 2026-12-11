@@ -309,6 +309,13 @@ func _button_style(color_value: Color) -> StyleBoxFlat:
 func _clear_world() -> void:
     for child in world_root.get_children():
         child.queue_free()
+    scenery_root = null
+    pantograph_frame = null
+    tb_node = null
+    rope_visual = null
+    rope_mesh = null
+    door_pivot = null
+    guards.clear()
 
 func _build_phase() -> void:
     _clear_world()
