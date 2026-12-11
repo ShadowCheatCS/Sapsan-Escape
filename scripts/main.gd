@@ -630,8 +630,6 @@ func _interact() -> void:
                     status_label.text = "ТЫ ПЕРЕПРЫГНУЛ НА СОСЕДНИЙ ПОЕЗД!"
                 else:
                     status_label.text = "Подойди вплотную к соседнему поезду и прыгни."
-                else:
-                    status_label.text = "Беги к поезду на станции!"
             elif player.global_position.distance_to(Vector3(forest_bunker_x, 0, 0)) < 7.0:
                 phase = Phase.BUNKER
                 status_label.text = "Ты внутри убежища. Найди противогаз на полке."
