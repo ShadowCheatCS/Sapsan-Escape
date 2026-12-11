@@ -7,6 +7,8 @@ var selected_train := 0
 var selected_map := 0
 var graphics_level := 0
 var resolution_mode := 0
+var render_distance_mode := 0
+var return_door_position := Vector3.ZERO
 var material_cache: Dictionary = {}
 var return_position := Vector3.ZERO
 var door_pivot: Node3D
@@ -25,6 +27,7 @@ var lobby_settings: Button
 var lobby_resolution: Button
 var lobby_graphics: Button
 var lobby_back: Button
+var lobby_render_distance: Button
 var lobby_settings_open := false
 var train_names := ["САПСАН", "ЛАСТОЧКА", "ЭЛЕКТРИЧКА", "ЧС7", "ГРУЗОВОЙ", "МЕТРО", "ПАРОВОЗ", "ДИЗЕЛЬ-ПОЕЗД"]
 var train_top_speeds := [300.0, 160.0, 120.0, 160.0, 90.0, 100.0, 80.0, 120.0]
@@ -287,7 +290,8 @@ func _make_ui() -> void:
     lobby_settings = _add_button("НАСТРОЙКИ", Vector2(470, 410), Vector2(340, 54), _lobby_toggle_settings)
     lobby_resolution = _add_button("РАЗРЕШЕНИЕ", Vector2(470, 280), Vector2(340, 54), _lobby_cycle_resolution)
     lobby_graphics = _add_button("ГРАФИКА", Vector2(470, 350), Vector2(340, 54), _lobby_cycle_graphics)
-    lobby_back = _add_button("НАЗАД", Vector2(470, 430), Vector2(340, 54), _lobby_toggle_settings)
+    lobby_render_distance = _add_button("ПРОРИСОВКА КАРТЫ", Vector2(470, 410), Vector2(340, 54), _lobby_cycle_render_distance)
+    lobby_back = _add_button("НАЗАД", Vector2(470, 480), Vector2(340, 54), _lobby_toggle_settings)
     speed_slider = HSlider.new()
     speed_slider.min_value = 0
     speed_slider.max_value = 300
@@ -874,6 +878,19 @@ func _lobby_cycle_resolution() -> void:
     get_viewport().scaling_3d_scale = [0.75, 0.85, 1.0][resolution_mode]
     _refresh_ui()
 
+func _lobby_cycle_render_distance() -> void:
+    render_distance_mode = (render_distance_mode + 1) % 3
+    _apply_render_distance()
+    _refresh_ui()
+
+func _apply_render_distance() -> void:
+    var distances := [60.0, 120.0, 220.0]
+    if is_instance_valid(camera): camera.far = distances[render_distance_mode]
+    for node in world_root.get_children():
+        if node is MeshInstance3D:
+            node.visibility_range_end = distances[render_distance_mode]
+            node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
 func _lobby_cycle_graphics() -> void:
     graphics_level = (graphics_level + 1) % 3
     _apply_graphics_settings()
@@ -1234,6 +1251,7 @@ func _refresh_ui() -> void:
     lobby_resolution.visible = in_lobby and lobby_settings_open
     lobby_graphics.visible = in_lobby and lobby_settings_open
     lobby_back.visible = in_lobby and lobby_settings_open
+    lobby_render_distance.visible = in_lobby and lobby_settings_open
     status_label.visible = not in_lobby
     speed_slider.visible = phase == Phase.TRAIN
     panto_button.visible = phase == Phase.TRAIN
@@ -1255,6 +1273,8 @@ func _refresh_ui() -> void:
     lobby_train.text = "ПОЕЗД: %s  ›" % train_names[selected_train]
     lobby_map.text = "КАРТА: %s  ›" % (["ГОРОД И ВОКЗАЛ", "ЛЕСНАЯ ЛИНИЯ", "ПРИГОРОД"][selected_map])
     lobby_resolution.text = "РАЗРЕШЕНИЕ: %s" % (["ЭКОНОМ", "СТАНДАРТ", "ВЫСОКОЕ"][resolution_mode])
+    lobby_render_distance.text = "ПРОРИСОВКА: %s" % (["60 М • МАКС. FPS", "120 М • БАЛАНС", "220 М • ДАЛЬНО"][render_distance_mode])
+    lobby_render_distance.text = "ПРОРИСОВКА: %s" % (["60 М • МАКС. FPS", "120 М • БАЛАНС", "220 М • ДАЛЬНО"][render_distance_mode])
     lobby_graphics.text = "ГРАФИКА: %s" % (["НИЗКАЯ", "СРЕДНЯЯ", "ВЫСОКАЯ"][graphics_level])
     _update_hud()
 
@@ -1274,9 +1294,9 @@ func _can_interact() -> bool:
         if player.global_position.distance_to(Vector3(7, 0, 18)) < 9.0: return true
         return _near_house_door()
     if phase == Phase.HOUSE:
-        if player.global_position.distance_to(Vector3(0, 0, 8.0)) < 3.5: return true
+        if player.global_position.distance_to(Vector3(0, 0, 8.0)) < 5.0: return true
         for i in range(house_loot_positions.size()):
-            if not house_loot_taken[i] and player.global_position.distance_to(house_loot_positions[i]) < 2.6: return true
+            if not house_loot_taken[i] and player.global_position.distance_to(house_loot_positions[i]) < 4.2: return true
         return false
     if phase == Phase.APARTMENT:
         return player.global_position.distance_to(Vector3(17.0, 0, 36.0)) < 3.5
@@ -1343,14 +1363,19 @@ func _interact() -> void:
                 else: status_label.text = "НЕ ХВАТАЕТ ДЕНЕГ • НУЖНО %d ₽" % int(item.price)
             elif _near_house_door():
                 current_house_id = int(active_door.get_meta("house_id",0))
-                return_position = player.global_position
+                return_door_position = active_door.global_position
+                var outward: Vector3 = (player.global_position - active_door.global_position).normalized()
+                if outward.length() < 0.1: outward = Vector3(0, 0, 1)
+                return_position = active_door.global_position + outward * 7.0
+                return_position.y = 0.02
                 _set_phase(Phase.HOUSE)
                 status_label.text = "ЧУЖОЙ ДОМ • ОБЫЩИ КОМНАТЫ И ВЫХОДИ"
             else: status_label.text = "ИССЛЕДУЙ ГОРОД • ИЩИ ДОМА И ОРУЖЕЙНЫЙ МАГАЗИН"
         Phase.HOUSE:
-            if player.global_position.distance_to(Vector3(0,0,8.0)) < 3.5:
+            if player.global_position.distance_to(Vector3(0,0,8.0)) < 5.0:
                 _set_phase(Phase.TOWN)
                 player.global_position = return_position
+                player.velocity = Vector3.ZERO
                 status_label.text = "ТЫ ВЕРНУЛСЯ НА УЛИЦУ"
             else:
                 for i in range(house_loot_positions.size()):
