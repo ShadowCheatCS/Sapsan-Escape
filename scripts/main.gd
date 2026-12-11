@@ -85,6 +85,14 @@ var action_hold := false
 var jump_requested := false
 var world_time := 0.0
 var rng := RandomNumberGenerator.new()
+var cash_rubles := 250
+var inventory_items: Array[String] = ["Складной нож"]
+var house_loot_positions: Array[Vector3] = []
+var house_loot_taken: Array[bool] = []
+var current_house_id := -1
+var building_serial := 0
+var shop_item_index := 0
+var shop_items := [{"name":"Фонарик","price":80},{"name":"Монтировка","price":140},{"name":"Аптечка","price":180},{"name":"Охотничий нож","price":220},{"name":"Рюкзак","price":300}]
 
 const WALK_SPEED := 5.2
 const RUN_SPEED := 9.0
@@ -529,55 +537,91 @@ func _build_town() -> void:
     guards.clear()
     door_pivots.clear()
     active_door = null
-    _floor(Color(0.20, 0.29, 0.16), Vector3(120, 0.5, 190))
-    _box(world_root, Vector3(0, 0.02, -22), Vector3(13, 0.07, 176), Color(0.045, 0.052, 0.058), false)
-    for crack in range(34):
-        var crack_z := 55.0 - float(crack) * 4.7
-        _box(world_root, Vector3(rng.randf_range(-5.4, 5.4), 0.061, crack_z), Vector3(rng.randf_range(0.25, 1.1), 0.012, 0.035), Color(0.12, 0.12, 0.12), false)
-    for side in [-1, 1]:
-        _box(world_root, Vector3(float(side) * 7.6, 0.04, -22), Vector3(2.0, 0.09, 176), Color(0.58, 0.55, 0.48), false)
-        for slab in range(30):
-            _box(world_root, Vector3(float(side) * 7.6, 0.092, 62.0 - float(slab) * 5.8), Vector3(1.75, 0.025, 0.08), Color(0.43, 0.41, 0.37), false)
-        _box(world_root, Vector3(float(side) * 9.0, 0.02, -22), Vector3(0.18, 0.05, 176), Color(0.34, 0.35, 0.33), false)
-    _box(world_root, Vector3(0, 0.08, -22), Vector3(0.16, 0.02, 176), Color(0.92, 0.78, 0.28), false)
-    for i in range(15):
-        var z := 55.0 - float(i) * 11.0
-        for side in [-1, 1]:
-            _box(world_root, Vector3(float(side) * 7.6, 0.105, z), Vector3(1.75, 0.025, 0.32), Color(0.88, 0.84, 0.72), false)
+    building_serial = 0
+    _floor(Color(0.20, 0.29, 0.16), Vector3(300, 0.5, 300))
+    for road_x in [-120.0, -60.0, 0.0, 60.0, 120.0]:
+        _box(world_root, Vector3(road_x, 0.025, 0), Vector3(13.0, 0.07, 296.0), Color(0.045, 0.052, 0.058), false)
+        for z in range(-140, 141, 12):
+            _box(world_root, Vector3(road_x, 0.065, float(z)), Vector3(0.16, 0.018, 3.8), Color(0.82, 0.78, 0.65), false)
+    for road_z in [-120.0, -60.0, 0.0, 60.0, 120.0]:
+        _box(world_root, Vector3(0, 0.03, road_z), Vector3(296.0, 0.07, 13.0), Color(0.045, 0.052, 0.058), false)
+    var stone := [Color(0.62,0.57,0.48),Color(0.49,0.53,0.55),Color(0.69,0.64,0.54),Color(0.55,0.48,0.40)]
+    var timber := [Color(0.39,0.25,0.16),Color(0.48,0.32,0.20),Color(0.31,0.25,0.19)]
+    for bx in range(-2,3):
+        for bz in range(-2,3):
+            var cx := float(bx)*60.0
+            var cz := float(bz)*60.0
+            var district := "КАМЕННЫЙ ЦЕНТР"
+            if bx >= 1 and bz >= 0: district = "ДЕРЕВЯННЫЙ КВАРТАЛ"
+            elif bx <= -1 and bz >= 1: district = "ПРОМЗОНА"
+            elif bx == 0 and bz <= -1: district = "РЫНОК"
+            elif bx >= 1 and bz <= -1: district = "ПАРК"
+            _label3d(district,Vector3(cx-17,0.4,cz-23),0.22,Color(0.91,0.84,0.65))
+            if district == "ПАРК":
+                for t in range(7): _tree(Vector3(cx+rng.randf_range(-20,20),0,cz+rng.randf_range(-20,20)),rng.randf_range(0.9,1.5))
+                _box(world_root,Vector3(cx,0.08,cz),Vector3(5,0.12,42),Color(0.56,0.52,0.43),false)
+                continue
+            for hx in range(2):
+                for hz in range(2):
+                    var px := cx + (-15.0 if hx == 0 else 15.0)
+                    var pz := cz + (-15.0 if hz == 0 else 15.0)
+                    var idx := abs(bx*7+bz*3+hx*2+hz)
+                    var wood := district == "ДЕРЕВЯННЫЙ КВАРТАЛ" or idx%4 == 0
+                    var color: Color = timber[idx%timber.size()] if wood else stone[idx%stone.size()]
+                    _build_district_building(Vector3(px,0,pz),color,wood,idx)
     _build_apartment_block()
-    for side in [-1, 1]:
-        for n in range(4):
-            var z := 20.0 - float(n) * 22.0
-            var x := float(side) * 15.0
-            var house_color: Color = [Color(0.63, 0.53, 0.43), Color(0.48, 0.55, 0.59), Color(0.68, 0.63, 0.52), Color(0.54, 0.48, 0.42)][(n + selected_map) % 4]
-            _build_city_house(Vector3(x, 0, z), house_color, n)
-    for side in [-1, 1]:
-        for i in range(10):
-            var z := 48.0 - float(i) * 13.0
-            var x := float(side) * 10.5
-            _cylinder(world_root, Vector3(x, 2.45, z), 0.09, 4.9, Color(0.12, 0.14, 0.16))
-            _box(world_root, Vector3(x, 4.95, z), Vector3(0.8, 0.18, 0.36), Color(0.94, 0.78, 0.48), false)
-            _box(world_root, Vector3(x, 0.18, z), Vector3(0.6, 0.28, 0.6), Color(0.34, 0.35, 0.34))
-    for i in range(12):
-        var arrow := Label3D.new()
-        arrow.text = "▼"
-        arrow.position = Vector3(0, 0.2, 45.0 - float(i) * 9.0)
-        arrow.font_size = 105
-        arrow.pixel_size = 0.011
-        arrow.modulate = Color(1.0, 0.78, 0.08)
-        world_root.add_child(arrow)
-    for i in range(10):
-        var z := 42.0 - float(i) * 13.5
-        _tree(Vector3(-29.0 - rng.randf_range(0, 5), 0, z), rng.randf_range(0.8, 1.2))
-        _tree(Vector3(29.0 + rng.randf_range(0, 5), 0, z - 2.5), rng.randf_range(0.8, 1.2))
-    if selected_map == 2:
-        for i in range(12):
-            var z := 48.0 - float(i) * 10.0
-            _cylinder(world_root, Vector3(-8.8, 2.5, z), 0.1, 5.0, Color(0.14, 0.16, 0.18))
-            _cylinder(world_root, Vector3(8.8, 2.5, z), 0.1, 5.0, Color(0.14, 0.16, 0.18))
+    _build_city_shop(Vector3(7,0,18))
     _build_station_area()
-    _label3d("УЛИЦЫ ГОРОДА • Ж/Д ВОКЗАЛ ВПЕРЕДИ", Vector3(-8, 3.2, 52), 0.36, Color.WHITE)
+    for i in range(38):
+        var z := -138.0+float(i)*7.4
+        for side in [-1,1]:
+            var x := float(side)*8.5
+            _cylinder(world_root,Vector3(x,2.45,z),0.09,4.9,Color(0.12,0.14,0.16))
+            _box(world_root,Vector3(x,4.95,z),Vector3(0.8,0.18,0.36),Color(0.94,0.78,0.48),false)
+    for i in range(24):
+        _tree(Vector3(-140.0+float(i)*12.0,0,-140.0),rng.randf_range(0.8,1.35))
+        _tree(Vector3(-140.0+float(i)*12.0,0,140.0),rng.randf_range(0.8,1.35))
+    _label3d("ГОРОД • 300 × 300 М • ИССЛЕДУЙ РАЙОНЫ",Vector3(-28,4,52),0.34,Color.WHITE)
     _decorate_town()
+
+func _build_district_building(center: Vector3, wall_color: Color, wooden: bool, index: int) -> void:
+    var x := center.x
+    var z := center.z
+    var w := 17.0
+    var d := 17.0
+    var base := Color(0.22,0.18,0.14) if wooden else Color(0.36,0.34,0.30)
+    _box(world_root,Vector3(x,0.12,z),Vector3(w+0.8,0.24,d+0.8),base)
+    for floor_index in range(3):
+        var y := 2.0+float(floor_index)*3.0
+        _box(world_root,Vector3(x,y,z-d*0.5),Vector3(w,3,0.34),wall_color)
+        _box(world_root,Vector3(x-w*0.5,y,z),Vector3(0.34,3,d),wall_color)
+        _box(world_root,Vector3(x+w*0.5,y,z),Vector3(0.34,3,d),wall_color)
+        _box(world_root,Vector3(x,y,z+d*0.5),Vector3(w*0.36,3,0.34),wall_color)
+        _box(world_root,Vector3(x-w*0.32,y,z+d*0.5),Vector3(w*0.30,3,0.34),wall_color)
+        _box(world_root,Vector3(x+w*0.32,y,z+d*0.5),Vector3(w*0.30,3,0.34),wall_color)
+        for wx in [-5.0,0.0,5.0]:
+            _box(world_root,Vector3(x+wx,y+0.25,z+d*0.5+0.19),Vector3(1.7,1.25,0.08),Color(0.055,0.19,0.27),false)
+            _box(world_root,Vector3(x+wx,y-0.55,z+d*0.5+0.24),Vector3(2,0.10,0.35),Color(0.26,0.22,0.17),false)
+        _box(world_root,Vector3(x,y+1.48,z),Vector3(w+0.25,0.16,d+0.25),base,false)
+    _box(world_root,Vector3(x,9.2,z),Vector3(w+0.7,0.4,d+0.7),Color(0.16,0.15,0.14),false)
+    if wooden:
+        for bx in [-7.8,7.8]: _box(world_root,Vector3(x+bx,4.5,z+d*0.5+0.22),Vector3(0.22,8.8,0.18),Color(0.20,0.12,0.07),false)
+    var door := _make_hinged_door(Vector3(x-1,0,z+d*0.5),2,2.7,Color(0.20,0.11,0.06),"house")
+    door.set_meta("house_id",building_serial)
+    door.set_meta("wooden",wooden)
+    building_serial += 1
+
+func _build_city_shop(center: Vector3) -> void:
+    _box(world_root,center+Vector3(0,0.12,0),Vector3(15,0.24,12),Color(0.27,0.24,0.20))
+    _box(world_root,center+Vector3(0,2,-6),Vector3(15,4,0.3),Color(0.43,0.39,0.31))
+    _box(world_root,center+Vector3(-7.35,2,0),Vector3(0.3,4,12),Color(0.43,0.39,0.31))
+    _box(world_root,center+Vector3(7.35,2,0),Vector3(0.3,4,12),Color(0.43,0.39,0.31))
+    _box(world_root,center+Vector3(-2,2,6),Vector3(6,4,0.3),Color(0.43,0.39,0.31))
+    _box(world_root,center+Vector3(5,2,6),Vector3(4,4,0.3),Color(0.43,0.39,0.31))
+    _box(world_root,center+Vector3(0,3.8,0),Vector3(15.4,0.3,12.4),Color(0.16,0.13,0.10),false)
+    _box(world_root,center+Vector3(0,1.1,2),Vector3(8,1.1,1.3),Color(0.19,0.13,0.08))
+    for i in range(4): _box(world_root,center+Vector3(-5+float(i)*3.2,2.4,-3),Vector3(0.8,0.16,2),Color(0.10,0.12,0.14),false,0.6)
+    _label3d("ОРУЖЕЙНЫЙ МАГАЗИН • ПОКУПКА СНАРЯЖЕНИЯ",center+Vector3(-7,4.6,5.4),0.25,Color(1,0.83,0.42))
 
 func _build_apartment_block() -> void:
     var center := Vector3(17.0, 0, 31.0)
@@ -615,7 +659,9 @@ func _build_city_house(center: Vector3, wall_color: Color, index: int) -> void:
         _box(world_root, Vector3(x + float(side) * 2.55, 2.55, z - 5.68), Vector3(1.25, 1.1, 0.08), Color(0.08, 0.24, 0.33), false)
     _box(world_root, Vector3(x - 2.0, 0.55, z - 1.4), Vector3(2.4, 1.0, 1.4), Color(0.26, 0.18, 0.13))
     _box(world_root, Vector3(x + 2.0, 0.45, z - 2.6), Vector3(1.5, 0.8, 1.0), Color(0.32, 0.29, 0.23))
-    _make_hinged_door(Vector3(x - 1.0, 0, z + 5.5), door_width, 2.7, Color(0.22, 0.12, 0.07), "house")
+    var door := _make_hinged_door(Vector3(x - 1.0, 0, z + 5.5), door_width, 2.7, Color(0.22, 0.12, 0.07), "house")
+    door.set_meta("house_id", building_serial)
+    building_serial += 1
     if index % 2 == 0:
         _box(world_root, Vector3(x, 4.42, z), Vector3(1.8, 0.2, 1.8), Color(0.24, 0.22, 0.2), false)
 
@@ -658,8 +704,26 @@ func _nearest_door() -> Node3D:
     return best if best_distance <= 3.35 else null
 
 func _build_house() -> void:
-    # Houses are built as physical interiors inside the shared town scene.
-    pass
+    house_loot_positions.clear()
+    house_loot_taken.clear()
+    _floor(Color(0.34,0.28,0.21),Vector3(18,0.5,18))
+    var wall := Color(0.58,0.52,0.43)
+    _box(world_root,Vector3(0,2,-9),Vector3(18,4,0.3),wall)
+    _box(world_root,Vector3(-9,2,0),Vector3(0.3,4,18),wall)
+    _box(world_root,Vector3(9,2,0),Vector3(0.3,4,18),wall)
+    _box(world_root,Vector3(-5,2,9),Vector3(8,4,0.3),wall)
+    _box(world_root,Vector3(5,2,9),Vector3(8,4,0.3),wall)
+    _box(world_root,Vector3(0,4,0),Vector3(18,0.3,18),Color(0.20,0.17,0.14),false)
+    _box(world_root,Vector3(-5,0.65,-3),Vector3(3.2,1.3,1.6),Color(0.24,0.16,0.10))
+    _box(world_root,Vector3(4.5,0.9,-5),Vector3(2.4,1.8,1.2),Color(0.28,0.20,0.13))
+    _box(world_root,Vector3(0,0.55,1),Vector3(2.8,1.1,1.4),Color(0.30,0.22,0.15))
+    var spots := [Vector3(-5,0,-3),Vector3(4.5,0,-5),Vector3(0,0,1)]
+    var labels := ["ШКАФ","КОМОД","СЕЙФ"]
+    for i in range(spots.size()):
+        house_loot_positions.append(spots[i])
+        house_loot_taken.append(false)
+        _label3d(labels[i]+" • ОБЫСКАТЬ",spots[i]+Vector3(-1.5,1.8,0),0.22,Color(1,0.83,0.45))
+    _label3d("ВЫХОД",Vector3(-1,2.6,8),0.3,Color.WHITE)
 
 func _near_house_door() -> bool:
     active_door = _nearest_door()
@@ -1208,7 +1272,13 @@ func _can_interact() -> bool:
             return player.global_position.distance_to(Vector3(forest_bunker_x + 1.0, 0, -1.5)) < 3.5
         return true
     if phase == Phase.TOWN:
+        if player.global_position.distance_to(Vector3(7, 0, 18)) < 9.0: return true
         return _near_house_door()
+    if phase == Phase.HOUSE:
+        if player.global_position.distance_to(Vector3(0, 0, 8.0)) < 3.5: return true
+        for i in range(house_loot_positions.size()):
+            if not house_loot_taken[i] and player.global_position.distance_to(house_loot_positions[i]) < 2.6: return true
+        return false
     if phase == Phase.APARTMENT:
         return player.global_position.distance_to(Vector3(17.0, 0, 36.0)) < 3.5
     if phase == Phase.STATION:
@@ -1232,7 +1302,11 @@ func _context_action() -> String:
                     return "ЗАКРЫТЬ ДВЕРЬ"
                 return "ОТКРЫТЬ ДВЕРЬ" if active_door.get_meta("kind", "") == "apartment" else "ВОЙТИ В ДОМ"
             return "ОТКРЫТЬ ДВЕРЬ"
-        Phase.HOUSE: return "ВЫЙТИ НА УЛИЦУ"
+        Phase.HOUSE:
+            if player.global_position.distance_to(Vector3(0, 0, 8.0)) < 3.5: return "ВЫЙТИ НА УЛИЦУ"
+            for i in range(house_loot_positions.size()):
+                if not house_loot_taken[i] and player.global_position.distance_to(house_loot_positions[i]) < 2.6: return "ОБЫСКАТЬ: %s" % ["ШКАФ","КОМОД","СЕЙФ"][i]
+            return "ОБЫСКАТЬ ДОМ"
         Phase.STATION: return "ЗАЛЕЗТЬ НА САПСАН"
         Phase.TRAIN: return "СЛЕЗТЬ С ПОЕЗДА"
         Phase.FOREST:
@@ -1260,15 +1334,33 @@ func _interact() -> void:
             else:
                 status_label.text = "ПОДОЙДИ К ВХОДНОЙ ДВЕРИ"
         Phase.TOWN:
-            if _near_house_door():
-                var was_open: bool = active_door.get_meta("open", false)
-                active_door.set_meta("open", not was_open)
-                door_opening = not was_open
-                status_label.text = "ДВЕРЬ ОТКРЫТА — ПРОХОДИ ЧЕРЕЗ ПРОЁМ" if not was_open else "ДВЕРЬ ЗАКРЫТА"
-            else:
-                status_label.text = "ИДИ ПО УЛИЦЕ К Ж/Д ВОКЗАЛУ. ПОДНИМАЙСЯ ПО ЛЕСТНИЦЕ НА ПОЕЗД"
+            if player.global_position.distance_to(Vector3(7,0,18)) < 9.0:
+                var item: Dictionary = shop_items[shop_item_index]
+                if cash_rubles >= int(item.price):
+                    cash_rubles -= int(item.price)
+                    inventory_items.append(str(item.name))
+                    status_label.text = "КУПЛЕНО: %s • ОСТАТОК %d ₽" % [item.name,cash_rubles]
+                    shop_item_index = (shop_item_index+1)%shop_items.size()
+                else: status_label.text = "НЕ ХВАТАЕТ ДЕНЕГ • НУЖНО %d ₽" % int(item.price)
+            elif _near_house_door():
+                current_house_id = int(active_door.get_meta("house_id",0))
+                return_position = player.global_position
+                _set_phase(Phase.HOUSE)
+                status_label.text = "ЧУЖОЙ ДОМ • ОБЫЩИ КОМНАТЫ И ВЫХОДИ"
+            else: status_label.text = "ИССЛЕДУЙ ГОРОД • ИЩИ ДОМА И ОРУЖЕЙНЫЙ МАГАЗИН"
         Phase.HOUSE:
-            status_label.text = "ПОДОЙДИ К ДВЕРИ И ВЫЙДИ ЧЕРЕЗ НЕЁ"
+            if player.global_position.distance_to(Vector3(0,0,8.0)) < 3.5:
+                _set_phase(Phase.TOWN)
+                player.global_position = return_position
+                status_label.text = "ТЫ ВЕРНУЛСЯ НА УЛИЦУ"
+            else:
+                for i in range(house_loot_positions.size()):
+                    if not house_loot_taken[i] and player.global_position.distance_to(house_loot_positions[i]) < 2.6:
+                        house_loot_taken[i] = true
+                        var amount := rng.randi_range(35,180) if i < 2 else rng.randi_range(120,350)
+                        cash_rubles += amount
+                        status_label.text = "НАЙДЕНО %d ₽ • ВСЕГО %d ₽" % [amount,cash_rubles]
+                        break
         Phase.STATION:
             if player.global_position.distance_to(Vector3(3.25, 0, -2.0)) < 9.0:
                 current_car = 1
@@ -1406,7 +1498,7 @@ func _update_hud() -> void:
         Phase.LOBBY: status_label.text = "ЛОББИ • ВЫБЕРИ ПОЕЗД И КАРТУ"
         Phase.APARTMENT: status_label.text = "КВАРТИРА • ОТКРОЙ ДВЕРЬ И ВЫЙДИ НОГАМИ"
         Phase.TOWN: status_label.text = "ГОРОД • ИДИ К ВОКЗАЛУ • ЗАЛЕЗАЙ ПО ЛЕСТНИЦЕ НА ПОЕЗД"
-        Phase.HOUSE: status_label.text = "ДОМ • ТЫ В УКРЫТИИ ОТ ОХРАНЫ"
+        Phase.HOUSE: status_label.text = "ЧУЖОЙ ДОМ • ОБЫСКАЙ ШКАФЫ И СЕЙФ"
         Phase.STATION: status_label.text = "ВОКЗАЛ • Найди лестницу и залезь на Сапсан"
         Phase.TRAIN:
             status_label.text = "%s • %d км/ч / %d   |   ТБ: %d%%   |   ВАГОН %d/3" % [train_names[selected_train], int(speed_kmh), int(train_top_speeds[selected_train]), int(threat * 100.0), current_car]
@@ -1415,6 +1507,7 @@ func _update_hud() -> void:
             status_label.text = "БОМБОУБЕЖИЩЕ • ПРОТИВОГАЗ: %s" % ("НАДЕТ" if mask_worn else ("В РУКЕ" if mask_in_hand else ("ЕСТЬ" if mask_owned else "НА ПОЛКЕ")))
         Phase.OTHER_TRAIN: status_label.text = "ПЕРЕСАДКА • ТБ потерял твой след"
         Phase.DEAD: status_label.text = "ТЫ ПРОИГРАЛ • Нажми рестарт"
+    if phase == Phase.TOWN or phase == Phase.HOUSE: status_label.text += "   |   ДЕНЬГИ: %d ₽" % cash_rubles
 
 func _unhandled_input(event: InputEvent) -> void:
     if phase == Phase.LOBBY:
