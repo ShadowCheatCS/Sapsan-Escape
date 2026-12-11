@@ -151,9 +151,10 @@ func _physics_process(delta: float) -> void:
         player.velocity.y = -0.1
         jump_requested = false
     player.move_and_slide()
-    if phase == Phase.TRAIN and player_on_train:
-        player.global_position.x = clampf(player.global_position.x, -2.2, 2.2)
-        player.global_position.z = clampf(player.global_position.z, -19.0, 19.0)
+    if phase == Phase.TRAIN and player_on_train and player.get_parent() == train_root:
+        # Keep bounds in train-local coordinates while the train carries the player.
+        player.position.x = clampf(player.position.x, -2.15, 2.15)
+        player.position.z = clampf(player.position.z, -18.5, 18.5)
     if phase == Phase.TRAIN and rope_fixed:
         if not is_instance_valid(rope_visual):
             rope_mesh = ImmediateMesh.new()
@@ -369,7 +370,9 @@ func _build_phase() -> void:
             player.global_position = Vector3(-1.0, 0.02, 3.0)
         Phase.TRAIN:
             _build_train()
-            player.global_position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.18, -13)
+            player.global_position = train_root.to_global(Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.18, -13))
+            player.reparent(train_root, true)
+            player.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.18, -13)
         Phase.FOREST:
             _build_forest()
             player.global_position = Vector3(-8, 0.02, 0)
@@ -877,7 +880,7 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
     train.name = "MovingTrain" if roof_walkable else "StaticTrain"
     train.position = origin
     world_root.add_child(train)
-    if roof_walkable and origin.z < -20.0:
+    if roof_walkable:
         train_root = train
     var model_path: String = "res://assets/trains/" + str(TRAIN_MODEL_FILES[selected_train])
     var real_train_scene: PackedScene = null
@@ -890,15 +893,7 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
             real_car.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] * 0.5, car_z)
             real_car.scale = Vector3.ONE * 4.4
             train.add_child(real_car)
-            if roof_walkable:
-                var roof_body := StaticBody3D.new()
-                roof_body.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train], car_z)
-                train.add_child(roof_body)
-                var roof_collision := CollisionShape3D.new()
-                var roof_shape := BoxShape3D.new()
-                roof_shape.size = Vector3(5.2, 0.18, 8.4)
-                roof_collision.shape = roof_shape
-                roof_body.add_child(roof_collision)
+
         if roof_walkable:
             pantograph_frame = Node3D.new()
             pantograph_frame.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.08, -10.0)
@@ -948,7 +943,28 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
     train.add_child(nose)
     _box(train, Vector3(0, 3.83, -13.0), Vector3(1.2, 0.22, 4.0), Color(0.14, 0.16, 0.18), false, 0.6)
     if roof_walkable:
-        _box(train, Vector3(0, 4.0, 0), Vector3(5.4, 0.16, 38), Color(0.67, 0.7, 0.72), true)
+        # Continuous synchronized roof deck: no gaps between the three cars.
+        var roof_body := AnimatableBody3D.new()
+        roof_body.name = "TrainRoofCollision"
+        roof_body.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train], 0)
+        roof_body.sync_to_physics = true
+        train.add_child(roof_body)
+        var roof_collision := CollisionShape3D.new()
+        var roof_shape := BoxShape3D.new()
+        roof_shape.size = Vector3(5.35, 0.30, 39.0)
+        roof_collision.shape = roof_shape
+        roof_body.add_child(roof_collision)
+        for side in [-1, 1]:
+            var side_body := AnimatableBody3D.new()
+            side_body.position = Vector3(float(side) * 2.58, TRAIN_ROOF_HEIGHTS[selected_train] - 0.65, 0)
+            side_body.sync_to_physics = true
+            train.add_child(side_body)
+            var side_collision := CollisionShape3D.new()
+            var side_shape := BoxShape3D.new()
+            side_shape.size = Vector3(0.18, 1.25, 38.0)
+            side_collision.shape = side_shape
+            side_body.add_child(side_collision)
+        _box(train, Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.03, 0), Vector3(5.4, 0.06, 38), Color(0.67, 0.7, 0.72), true)
         pantograph_frame = Node3D.new()
         pantograph_frame.position = Vector3(0, 4.12, -13.0)
         train.add_child(pantograph_frame)
