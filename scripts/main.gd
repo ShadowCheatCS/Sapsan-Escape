@@ -669,6 +669,7 @@ func _build_station_area() -> void:
     for i in range(3):
         _make_guard(Vector3(-12.0 + float(i) * 12.0, 0, -43.0 - float(i % 2) * 7.0))
     _label3d("ПЛАТФОРМА • САПСАН", Vector3(-9, 2.6, -27), 0.35, Color.WHITE)
+    _decorate_station()
 
 func _make_guard(pos: Vector3) -> void:
     var guard := CharacterBody3D.new()
@@ -1367,3 +1368,49 @@ func _unhandled_input(event: InputEvent) -> void:
             look_delta += event.relative
     elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
         look_delta += event.relative
+
+
+func _decorate_station() -> void:
+    # Improve the track bed so sleepers and rail hardware remain visible.
+    _box(world_root, Vector3(0, -0.02, -57), Vector3(10.0, 0.10, 120), Color(0.30, 0.29, 0.27), false)
+    for tie in range(60):
+        var tz := 1.0 - float(tie) * 2.0
+        _box(world_root, Vector3(0, 0.31, tz), Vector3(4.0, 0.10, 0.28), Color(0.18, 0.12, 0.08), false)
+        for rx in [-1.25, 1.25]:
+            _box(world_root, Vector3(rx, 0.43, tz), Vector3(0.25, 0.05, 0.10), Color(0.08, 0.09, 0.10), false, 0.7)
+    # Platform tactile paving, benches, bins and passenger information.
+    for side in [-1, 1]:
+        var sx := float(side)
+        _box(world_root, Vector3(sx * 4.65, 0.49, -57), Vector3(0.34, 0.06, 116), Color(0.91, 0.69, 0.20), false)
+        for n in range(28):
+            _box(world_root, Vector3(sx * 4.65, 0.53, -2.0 - float(n) * 4.0), Vector3(0.30, 0.025, 0.12), Color(0.98, 0.84, 0.42), false)
+        for z in [-22.0, -49.0, -76.0]:
+            _box(world_root, Vector3(sx * 8.5, 0.93, z), Vector3(2.0, 0.13, 0.48), Color(0.28, 0.17, 0.10), false)
+            for leg in [-0.72, 0.72]:
+                _box(world_root, Vector3(sx * 8.5 + leg, 0.58, z), Vector3(0.10, 0.65, 0.10), Color(0.10, 0.13, 0.15), false, 0.6)
+        for z in [-35.0, -68.0]:
+            _cylinder(world_root, Vector3(sx * 10.0, 0.70, z), 0.28, 0.88, Color(0.12, 0.25, 0.20))
+            _cylinder(world_root, Vector3(sx * 10.0, 1.16, z), 0.31, 0.08, Color(0.08, 0.10, 0.11))
+    # Steel canopy supports, crossbeams and overhead lamps.
+    for z in [-25.0, -40.0, -55.0, -70.0, -85.0]:
+        for x in [-13.0, 13.0]:
+            _box(world_root, Vector3(x, 2.65, z), Vector3(0.22, 5.3, 0.22), Color(0.12, 0.16, 0.19), false, 0.65)
+        _box(world_root, Vector3(0, 5.28, z), Vector3(26.0, 0.18, 0.22), Color(0.14, 0.18, 0.21), false, 0.65)
+        for x in [-9.0, 0.0, 9.0]:
+            _box(world_root, Vector3(x, 5.12, z), Vector3(1.0, 0.07, 0.28), Color(0.96, 0.84, 0.61), false)
+    # More recognizable station facade and glazed entrance.
+    _box(world_root, Vector3(0, 5.0, -105.0), Vector3(46.0, 10.0, 0.8), Color(0.31, 0.36, 0.39))
+    for x in range(-20, 21, 5):
+        _box(world_root, Vector3(float(x), 4.9, -104.55), Vector3(4.1, 7.8, 0.08), Color(0.055, 0.20, 0.28), false, 0.15)
+        _box(world_root, Vector3(float(x), 0.95, -104.48), Vector3(4.1, 0.12, 0.12), Color(0.18, 0.22, 0.24), false)
+    _box(world_root, Vector3(0, 9.3, -104.4), Vector3(18.0, 1.1, 0.12), Color(0.08, 0.18, 0.23), false)
+    _label3d("ВОКЗАЛ • ГЛАВНЫЙ ВХОД", Vector3(-8.0, 9.4, -104.1), 0.42, Color.WHITE)
+    _label3d("КАССЫ  →     ВЫХОД  →     ПЛАТФОРМЫ", Vector3(-10.0, 2.8, -102.8), 0.22, Color(0.94, 0.90, 0.72))
+    # Platform lighting and overhead catenary structures.
+    for z in [-18.0, -42.0, -66.0, -90.0]:
+        for x in [-16.0, 16.0]:
+            _cylinder(world_root, Vector3(x, 3.4, z), 0.10, 6.8, Color(0.13, 0.16, 0.18))
+            _box(world_root, Vector3(x, 6.85, z), Vector3(1.0, 0.16, 0.40), Color(0.95, 0.82, 0.55), false)
+        _box(world_root, Vector3(0, 8.0, z), Vector3(34.0, 0.12, 0.14), Color(0.18, 0.20, 0.22), false, 0.7)
+    _label3d("ПЛАТФОРМА 1", Vector3(-11.0, 2.2, -18.0), 0.28, Color.WHITE)
+    _label3d("САПСАН • ПОСАДКА", Vector3(5.5, 2.2, -27.0), 0.26, Color(1.0, 0.82, 0.38))
