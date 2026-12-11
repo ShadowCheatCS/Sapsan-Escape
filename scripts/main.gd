@@ -1,0 +1,574 @@
+extends Node3D
+
+enum Phase { APARTMENT, STATION, TRAIN, FOREST, BUNKER, OTHER_TRAIN, DEAD }
+
+var phase: Phase = Phase.APARTMENT
+var world_root: Node3D
+var player: CharacterBody3D
+var camera: Camera3D
+var move_axis := Vector2.ZERO
+var look_delta := Vector2.ZERO
+var yaw := 0.0
+var pitch := -0.08
+var speed_kmh := 80.0
+var stopped_time := 0.0
+var threat := 0.0
+var pantograph_down := false
+var rope_fixed := false
+var mask_owned := false
+var mask_in_hand := false
+var mask_worn := false
+var current_car := 1
+var player_on_train := false
+var forest_bunker_x := 0.0
+var running := false
+var dragging_joystick := false
+var joystick_origin := Vector2.ZERO
+var joystick_touch := -1
+var look_touch := -1
+var ui: Control
+var status_label: Label
+var speed_slider: HSlider
+var action_button: Button
+var panto_button: Button
+var rope_button: Button
+var car_button: Button
+var left_button: Button
+var right_button: Button
+var run_button: Button
+var interact_button: Button
+var action_hold := false
+var world_time := 0.0
+var rng := RandomNumberGenerator.new()
+
+const WALK_SPEED := 5.2
+const RUN_SPEED := 9.0
+const TRAIN_LENGTH := 28.0
+
+func _ready() -> void:
+    rng.randomize()
+    _make_world_root()
+    _make_player()
+    _make_ui()
+    _build_phase()
+
+func _process(delta: float) -> void:
+    world_time += delta
+    if phase == Phase.TRAIN:
+        if speed_kmh <= 1.0:
+            stopped_time += delta
+            threat = minf(1.0, threat + delta * 0.012)
+        else:
+            stopped_time = maxf(0.0, stopped_time - delta * 0.7)
+            threat = maxf(0.0, threat - delta * 0.004)
+        if stopped_time > 10.0:
+            threat = minf(1.0, threat + delta * 0.035)
+        if threat >= 1.0:
+            _set_phase(Phase.DEAD)
+    elif phase == Phase.FOREST:
+        threat = maxf(0.0, threat - delta * 0.006)
+    _update_hud()
+
+func _physics_process(delta: float) -> void:
+    if not is_instance_valid(player) or phase == Phase.DEAD:
+        return
+    var forward := -camera.global_transform.basis.z
+    var right := camera.global_transform.basis.x
+    forward.y = 0.0
+    right.y = 0.0
+    forward = forward.normalized()
+    right = right.normalized()
+    var direction := (right * move_axis.x + forward * -move_axis.y).normalized()
+    var move_speed := RUN_SPEED if running else WALK_SPEED
+    if phase == Phase.TRAIN:
+        move_speed *= 0.78
+    player.velocity.x = direction.x * move_speed
+    player.velocity.z = direction.z * move_speed
+    if not player.is_on_floor():
+        player.velocity.y -= 22.0 * delta
+    else:
+        player.velocity.y = -0.1
+    player.move_and_slide()
+    if phase == Phase.TRAIN and player_on_train:
+        player.global_position.x = clampf(player.global_position.x, -12.0, 12.0)
+        player.global_position.z = clampf(player.global_position.z, -3.2, 3.2)
+    if look_delta.length() > 0.0:
+        yaw -= look_delta.x * 0.004
+        pitch = clampf(pitch - look_delta.y * 0.003, -1.15, 1.15)
+        player.rotation.y = yaw
+        camera.rotation.x = pitch
+        look_delta = Vector2.ZERO
+
+func _make_world_root() -> void:
+    world_root = Node3D.new()
+    world_root.name = "GeneratedWorld"
+    add_child(world_root)
+
+func _make_player() -> void:
+    player = CharacterBody3D.new()
+    player.name = "Player"
+    var capsule := CapsuleShape3D.new()
+    capsule.radius = 0.36
+    capsule.height = 1.75
+    var collider := CollisionShape3D.new()
+    collider.shape = capsule
+    collider.position.y = 0.88
+    player.add_child(collider)
+    camera = Camera3D.new()
+    camera.position = Vector3(0, 1.58, 0)
+    camera.current = true
+    camera.fov = 78.0
+    player.add_child(camera)
+    add_child(player)
+
+func _make_ui() -> void:
+    var layer := CanvasLayer.new()
+    add_child(layer)
+    ui = Control.new()
+    ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    layer.add_child(ui)
+    status_label = Label.new()
+    status_label.position = Vector2(24, 18)
+    status_label.add_theme_font_size_override("font_size", 22)
+    status_label.add_theme_color_override("font_color", Color.WHITE)
+    ui.add_child(status_label)
+    speed_slider = HSlider.new()
+    speed_slider.min_value = 1
+    speed_slider.max_value = 10000000
+    speed_slider.step = 1
+    speed_slider.value = speed_kmh
+    speed_slider.position = Vector2(360, 24)
+    speed_slider.size = Vector2(540, 34)
+    speed_slider.value_changed.connect(_on_speed_changed)
+    ui.add_child(speed_slider)
+    _add_button("◀", Vector2(24, 570), Vector2(86, 86), _move_left)
+    _add_button("▶", Vector2(210, 570), Vector2(86, 86), _move_right)
+    _add_button("▲", Vector2(117, 520), Vector2(86, 86), _move_forward)
+    _add_button("▼", Vector2(117, 615), Vector2(86, 70), _move_back)
+    run_button = _add_button("БЕГ", Vector2(24, 475), Vector2(100, 46), _toggle_run)
+    interact_button = _add_button("ВЗАИМОДЕЙСТВИЕ", Vector2(1000, 600), Vector2(250, 76), _interact)
+    panto_button = _add_button("ОПУСТИТЬ ПАНТОГРАФ", Vector2(970, 500), Vector2(280, 58), _toggle_pantograph)
+    rope_button = _add_button("ПРИВЯЗАТЬ ВЕРЁВКУ", Vector2(970, 430), Vector2(280, 58), _toggle_rope)
+    car_button = _add_button("СМЕНИТЬ ВАГОН", Vector2(970, 360), Vector2(280, 58), _next_car)
+    left_button = _add_button("ВЛЕВО", Vector2(970, 290), Vector2(130, 54), _move_left)
+    right_button = _add_button("ВПРАВО", Vector2(1120, 290), Vector2(130, 54), _move_right)
+    _refresh_ui()
+
+func _add_button(text_value: String, pos: Vector2, dimensions: Vector2, callback: Callable) -> Button:
+    var b := Button.new()
+    b.text = text_value
+    b.position = pos
+    b.size = dimensions
+    b.add_theme_font_size_override("font_size", 17)
+    b.add_theme_color_override("font_color", Color.WHITE)
+    b.add_theme_stylebox_override("normal", _button_style(Color(0.055, 0.13, 0.21, 0.9)))
+    b.add_theme_stylebox_override("hover", _button_style(Color(0.08, 0.28, 0.42, 0.98)))
+    b.pressed.connect(callback)
+    ui.add_child(b)
+    return b
+
+func _button_style(color_value: Color) -> StyleBoxFlat:
+    var style := StyleBoxFlat.new()
+    style.bg_color = color_value
+    style.border_color = Color(0.25, 0.67, 0.88, 1)
+    style.set_border_width_all(2)
+    style.set_corner_radius_all(12)
+    style.content_margin_left = 8
+    style.content_margin_right = 8
+    return style
+
+func _clear_world() -> void:
+    for child in world_root.get_children():
+        child.queue_free()
+
+func _build_phase() -> void:
+    _clear_world()
+    _add_lighting()
+    player.velocity = Vector3.ZERO
+    yaw = 0.0
+    pitch = -0.08
+    player.rotation = Vector3.ZERO
+    camera.rotation.x = pitch
+    match phase:
+        Phase.APARTMENT:
+            _build_apartment()
+            player.global_position = Vector3(0, 0.2, 4)
+        Phase.STATION:
+            _build_station()
+            player.global_position = Vector3(-7, 0.2, 5)
+        Phase.TRAIN:
+            _build_train()
+            player.global_position = Vector3(0, 3.15, 0)
+        Phase.FOREST:
+            _build_forest()
+            player.global_position = Vector3(-8, 0.2, 0)
+        Phase.BUNKER:
+            _build_bunker()
+            player.global_position = Vector3(0, 0.2, 4)
+        Phase.OTHER_TRAIN:
+            _build_other_train()
+            player.global_position = Vector3(0, 3.15, 0)
+        Phase.DEAD:
+            _build_dead()
+    _refresh_ui()
+
+func _set_phase(next_phase: Phase) -> void:
+    phase = next_phase
+    if phase != Phase.TRAIN:
+        player_on_train = false
+    _build_phase()
+
+func _add_lighting() -> void:
+    var env := WorldEnvironment.new()
+    var environment := Environment.new()
+    environment.background_mode = Environment.BG_SKY
+    var sky := Sky.new()
+    var sky_mat := ProceduralSkyMaterial.new()
+    sky_mat.sky_top_color = Color(0.12, 0.28, 0.48)
+    sky_mat.sky_horizon_color = Color(0.62, 0.73, 0.78)
+    sky.sky_material = sky_mat
+    environment.sky = sky
+    environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    environment.ambient_light_color = Color(0.62, 0.68, 0.75)
+    environment.ambient_light_energy = 0.65
+    env.environment = environment
+    world_root.add_child(env)
+    var sun := DirectionalLight3D.new()
+    sun.rotation_degrees = Vector3(-48, -32, 0)
+    sun.light_energy = 1.15
+    sun.shadow_enabled = true
+    world_root.add_child(sun)
+
+func _mat(color_value: Color, roughness := 0.82, metallic := 0.0) -> StandardMaterial3D:
+    var m := StandardMaterial3D.new()
+    m.albedo_color = color_value
+    m.roughness = roughness
+    m.metallic = metallic
+    return m
+
+func _box(parent: Node3D, pos: Vector3, size: Vector3, color_value: Color, collision := true, metallic := 0.0) -> MeshInstance3D:
+    var body: Node3D = parent
+    if collision:
+        var static_body := StaticBody3D.new()
+        static_body.position = pos
+        parent.add_child(static_body)
+        var mesh_instance := MeshInstance3D.new()
+        var mesh := BoxMesh.new()
+        mesh.size = size
+        mesh_instance.mesh = mesh
+        mesh_instance.material_override = _mat(color_value, 0.75, metallic)
+        static_body.add_child(mesh_instance)
+        var shape_node := CollisionShape3D.new()
+        var shape := BoxShape3D.new()
+        shape.size = size
+        shape_node.shape = shape
+        static_body.add_child(shape_node)
+        return mesh_instance
+    var mesh_instance := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    mesh_instance.mesh = mesh
+    mesh_instance.position = pos
+    mesh_instance.material_override = _mat(color_value, 0.75, metallic)
+    body.add_child(mesh_instance)
+    return mesh_instance
+
+func _cylinder(parent: Node3D, pos: Vector3, radius: float, height: float, color_value: Color) -> void:
+    var mesh_instance := MeshInstance3D.new()
+    var mesh := CylinderMesh.new()
+    mesh.top_radius = radius
+    mesh.bottom_radius = radius
+    mesh.height = height
+    mesh_instance.mesh = mesh
+    mesh_instance.position = pos
+    mesh_instance.material_override = _mat(color_value, 0.65, 0.15)
+    parent.add_child(mesh_instance)
+
+func _floor(color_value: Color, dimensions := Vector3(70, 0.5, 70)) -> void:
+    _box(world_root, Vector3(0, -0.3, 0), dimensions, color_value)
+
+func _build_apartment() -> void:
+    _floor(Color(0.32, 0.29, 0.26), Vector3(12, 0.5, 12))
+    _box(world_root, Vector3(0, 2.0, -5.8), Vector3(12, 4, 0.35), Color(0.72, 0.68, 0.58))
+    _box(world_root, Vector3(-5.8, 2.0, 0), Vector3(0.35, 4, 12), Color(0.72, 0.68, 0.58))
+    _box(world_root, Vector3(5.8, 2.0, 0), Vector3(0.35, 4, 12), Color(0.72, 0.68, 0.58))
+    _box(world_root, Vector3(0, 2.0, 5.8), Vector3(12, 4, 0.35), Color(0.72, 0.68, 0.58))
+    _box(world_root, Vector3(-2.2, 0.6, -1.2), Vector3(3.2, 1.1, 1.7), Color(0.23, 0.19, 0.17))
+    _box(world_root, Vector3(2.5, 1.1, -3.0), Vector3(2.2, 2.2, 0.12), Color(0.15, 0.27, 0.36), false)
+    _box(world_root, Vector3(0, 1.35, 5.55), Vector3(1.7, 2.7, 0.18), Color(0.24, 0.13, 0.08), false)
+    _label3d("КВАРТИРА", Vector3(-2.0, 3.1, -5.4), 0.35, Color.WHITE)
+    _box(world_root, Vector3(0, 0.12, 5.15), Vector3(2.0, 0.2, 0.2), Color(0.85, 0.7, 0.3), false)
+
+func _build_station() -> void:
+    _floor(Color(0.22, 0.24, 0.26), Vector3(100, 0.5, 30))
+    _box(world_root, Vector3(0, 5, -12), Vector3(100, 0.5, 4), Color(0.22, 0.29, 0.34), false)
+    for i in range(18):
+        var x := -45.0 + float(i) * 5.3
+        _box(world_root, Vector3(x, 2.5, -10), Vector3(0.22, 5, 0.22), Color(0.12, 0.16, 0.19), false)
+    _build_train_model(Vector3(0, 0.25, -2.0), false)
+    _box(world_root, Vector3(-7, 0.3, 4), Vector3(1.4, 0.6, 1.4), Color(0.65, 0.66, 0.67))
+    _label3d("ВОКЗАЛ • ПЛАТФОРМА", Vector3(-10, 4, -10), 0.42, Color.WHITE)
+
+func _build_train() -> void:
+    _floor(Color(0.16, 0.18, 0.19), Vector3(100, 0.5, 100))
+    _build_train_model(Vector3.ZERO, true)
+    _build_forest_backdrop()
+    _label3d("САПСАН • КРЫША", Vector3(-7, 6.0, -2.8), 0.4, Color.WHITE)
+    player_on_train = true
+
+func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
+    var train := Node3D.new()
+    train.position = origin
+    world_root.add_child(train)
+    var shell_color := Color(0.79, 0.82, 0.83)
+    for car in range(3):
+        var z := float(car) * 13.0 - 13.0
+        _box(train, Vector3(0, 2.0, z), Vector3(5.6, 3.4, 12.5), shell_color)
+        _box(train, Vector3(0, 3.77, z), Vector3(5.5, 0.18, 12.3), Color(0.69, 0.73, 0.75))
+        for side in [-1, 1]:
+            for win in range(4):
+                _box(train, Vector3(float(side) * 2.82, 2.55, z - 4.5 + float(win) * 2.8), Vector3(0.08, 0.85, 1.65), Color(0.08, 0.23, 0.34), false)
+        _box(train, Vector3(0, 0.25, z - 6.2), Vector3(5.4, 0.28, 0.35), Color(0.68, 0.04, 0.08), false)
+        for side in [-1, 1]:
+            for wheel in range(2):
+                _cylinder(train, Vector3(float(side) * 2.15, 0.5, z - 3.8 + float(wheel) * 7.2), 0.58, 0.34, Color(0.09, 0.1, 0.11))
+    _box(train, Vector3(0, 2.0, -20.0), Vector3(5.7, 3.0, 1.5), Color(0.76, 0.8, 0.82))
+    _box(train, Vector3(0, 3.83, -13.0), Vector3(1.2, 0.22, 4.0), Color(0.14, 0.16, 0.18), false, 0.6)
+    if roof_walkable:
+        _box(train, Vector3(0, 4.0, 0), Vector3(5.4, 0.16, 38), Color(0.67, 0.7, 0.72), false)
+        _box(train, Vector3(0, 5.2, -3.5), Vector3(0.22, 0.12, 3.5), Color(0.08, 0.09, 0.1), false, 0.8)
+        _box(train, Vector3(-1.7, 4.2, -3.5), Vector3(0.15, 0.6, 0.15), Color(0.13, 0.14, 0.15), false, 0.8)
+        _box(train, Vector3(1.7, 4.2, -3.5), Vector3(0.15, 0.6, 0.15), Color(0.13, 0.14, 0.15), false, 0.8)
+        _box(train, Vector3(0, 4.55, -3.5), Vector3(3.5, 0.12, 0.15), Color(0.12, 0.13, 0.14), false, 0.8)
+
+func _build_forest_backdrop() -> void:
+    for i in range(50):
+        var x := rng.randf_range(-45, 45)
+        var z := rng.randf_range(-35, 35)
+        if absf(x) < 8 and absf(z) < 8:
+            continue
+        _tree(Vector3(x, 0, z), rng.randf_range(0.8, 1.5))
+
+func _tree(pos: Vector3, scale_value: float) -> void:
+    _cylinder(world_root, pos + Vector3(0, 2.0 * scale_value, 0), 0.28 * scale_value, 4.0 * scale_value, Color(0.24, 0.15, 0.08))
+    var crown := MeshInstance3D.new()
+    var mesh := SphereMesh.new()
+    mesh.radius = 1.8 * scale_value
+    mesh.height = 3.4 * scale_value
+    crown.mesh = mesh
+    crown.position = pos + Vector3(0, 4.0 * scale_value, 0)
+    crown.material_override = _mat(Color(0.07 + rng.randf() * 0.05, 0.22 + rng.randf() * 0.1, 0.1), 1.0)
+    world_root.add_child(crown)
+
+func _build_forest() -> void:
+    _floor(Color(0.19, 0.24, 0.13), Vector3(110, 0.5, 110))
+    _build_forest_backdrop()
+    forest_bunker_x = rng.randf_range(13.0, 29.0)
+    _box(world_root, Vector3(forest_bunker_x, 1.2, 0), Vector3(6, 2.4, 6), Color(0.28, 0.31, 0.3))
+    _box(world_root, Vector3(forest_bunker_x, 1.2, 3.08), Vector3(2.2, 2.2, 0.12), Color(0.035, 0.045, 0.05), false)
+    _box(world_root, Vector3(forest_bunker_x, 2.5, 0), Vector3(6.4, 0.3, 6.4), Color(0.19, 0.22, 0.21), false)
+    _label3d("УБЕЖИЩЕ", Vector3(forest_bunker_x - 2, 3.0, 3.4), 0.28, Color.WHITE)
+    _spawn_tb(Vector3(-16, 0, -5))
+
+func _spawn_tb(pos: Vector3) -> void:
+    var monster := Node3D.new()
+    monster.name = "TB"
+    monster.position = pos
+    world_root.add_child(monster)
+    _box(monster, Vector3(0, 1.0, 0), Vector3(0.9, 2.0, 0.55), Color(0.12, 0.12, 0.14), false)
+    _cylinder(monster, Vector3(0, 2.2, 0), 0.42, 0.75, Color(0.48, 0.45, 0.4))
+    _box(monster, Vector3(0, 2.15, -0.32), Vector3(0.48, 0.13, 0.06), Color(0.8, 0.08, 0.04), false)
+
+func _build_bunker() -> void:
+    _floor(Color(0.12, 0.13, 0.14), Vector3(24, 0.5, 24))
+    _box(world_root, Vector3(0, 2.5, -8), Vector3(20, 5, 0.5), Color(0.27, 0.29, 0.3))
+    _box(world_root, Vector3(-9.8, 2.5, 0), Vector3(0.5, 5, 16), Color(0.27, 0.29, 0.3))
+    _box(world_root, Vector3(9.8, 2.5, 0), Vector3(0.5, 5, 16), Color(0.27, 0.29, 0.3))
+    _box(world_root, Vector3(0, 2.5, 8), Vector3(20, 5, 0.5), Color(0.27, 0.29, 0.3))
+    _box(world_root, Vector3(0, 4.9, 0), Vector3(20, 0.3, 16), Color(0.18, 0.2, 0.21))
+    _box(world_root, Vector3(5, 1.0, -2), Vector3(1.0, 0.12, 0.7), Color(0.18, 0.22, 0.16), false)
+    _box(world_root, Vector3(5, 1.35, -2), Vector3(0.65, 0.5, 0.5), Color(0.08, 0.12, 0.08), false)
+    _label3d("ПРОТИВОГАЗ", Vector3(3.2, 2.1, -2), 0.28, Color.WHITE)
+    _label3d("БОМБОУБЕЖИЩЕ", Vector3(-4, 3.7, -7.5), 0.4, Color.WHITE)
+
+func _build_other_train() -> void:
+    _floor(Color(0.18, 0.2, 0.21), Vector3(100, 0.5, 100))
+    _build_train_model(Vector3.ZERO, true)
+    _label3d("ДРУГОЙ ПОЕЗД • ТЫ СБИЛ ТБ СО СЛЕДА", Vector3(-12, 6, -5), 0.34, Color(0.55, 1.0, 0.65))
+    threat = 0.0
+
+func _build_dead() -> void:
+    _floor(Color(0.07, 0.04, 0.05), Vector3(30, 0.5, 30))
+    _label3d("ТБ ПОЙМАЛ ТЕБЯ", Vector3(-5, 3, -5), 0.75, Color(1.0, 0.12, 0.1))
+
+func _label3d(text_value: String, pos: Vector3, scale_value: float, color_value: Color) -> void:
+    var label := Label3D.new()
+    label.text = text_value
+    label.position = pos
+    label.font_size = 48
+    label.pixel_size = 0.004 * scale_value / 0.4
+    label.modulate = color_value
+    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    world_root.add_child(label)
+
+func _refresh_ui() -> void:
+    speed_slider.visible = phase == Phase.TRAIN
+    panto_button.visible = phase == Phase.TRAIN
+    rope_button.visible = phase == Phase.TRAIN
+    car_button.visible = phase == Phase.TRAIN
+    left_button.visible = phase == Phase.STATION or phase == Phase.FOREST
+    right_button.visible = left_button.visible
+    run_button.visible = phase == Phase.FOREST
+    interact_button.visible = phase != Phase.DEAD
+    interact_button.text = _context_action()
+    if phase == Phase.DEAD:
+        interact_button.text = "РЕСТАРТ"
+    panto_button.text = "ПАНТОГРАФ ОПУЩЕН" if pantograph_down else "ОПУСТИТЬ ПАНТОГРАФ"
+    rope_button.text = "ВЕРЁВКА ЗАКРЕПЛЕНА" if rope_fixed else "ПРИВЯЗАТЬ ВЕРЁВКУ"
+    car_button.text = "ВАГОН %d/3 • СМЕНИТЬ" % current_car
+    speed_slider.value = speed_kmh
+    _update_hud()
+
+func _context_action() -> String:
+    match phase:
+        Phase.APARTMENT: return "ВЫЙТИ К ВОКЗАЛУ"
+        Phase.STATION: return "ЗАЛЕЗТЬ НА САПСАН"
+        Phase.TRAIN: return "СЛЕЗТЬ С ПОЕЗДА"
+        Phase.FOREST: return "ВОЙТИ В БУНКЕР" if player.global_position.distance_to(Vector3(forest_bunker_x, 0, 0)) < 6.5 else "БЕЖАТЬ К УКРЫТИЮ"
+        Phase.BUNKER:
+            if not mask_owned: return "ВЗЯТЬ ПРОТИВОГАЗ"
+            if not mask_in_hand: return "ВЗЯТЬ В РУКУ"
+            if not mask_worn: return "НАДЕТЬ ПРОТИВОГАЗ"
+            return "ВЫЙТИ ИЗ БУНКЕРА"
+        Phase.OTHER_TRAIN: return "ПОБЕГ УДАЛСЯ"
+        Phase.DEAD: return "НАЧАТЬ ЗАНОВО"
+    return "ДЕЙСТВИЕ"
+
+func _interact() -> void:
+    match phase:
+        Phase.APARTMENT:
+            _set_phase(Phase.STATION)
+        Phase.STATION:
+            speed_kmh = 80.0
+            stopped_time = 0.0
+            threat = 0.0
+            _set_phase(Phase.TRAIN)
+        Phase.TRAIN:
+            if speed_kmh <= 1.0:
+                _set_phase(Phase.STATION)
+            else:
+                status_label.text = "Сначала останови поезд!"
+        Phase.FOREST:
+            if player.global_position.distance_to(Vector3(forest_bunker_x, 0, 0)) < 7.0:
+                _set_phase(Phase.BUNKER)
+            else:
+                status_label.text = "Бункер впереди — беги к нему!"
+        Phase.BUNKER:
+            if not mask_owned:
+                mask_owned = true
+            elif not mask_in_hand:
+                mask_in_hand = true
+            elif not mask_worn:
+                mask_worn = true
+                mask_in_hand = false
+            else:
+                _set_phase(Phase.FOREST)
+        Phase.OTHER_TRAIN:
+            status_label.text = "Ты спасся от ТБ!"
+        Phase.DEAD:
+            _restart_game()
+    _refresh_ui()
+
+func _restart_game() -> void:
+    speed_kmh = 80.0
+    stopped_time = 0.0
+    threat = 0.0
+    pantograph_down = false
+    rope_fixed = false
+    mask_owned = false
+    mask_in_hand = false
+    mask_worn = false
+    current_car = 1
+    running = false
+    _set_phase(Phase.APARTMENT)
+
+func _toggle_pantograph() -> void:
+    pantograph_down = not pantograph_down
+    status_label.text = "Пантограф опущен" if pantograph_down else "Пантограф поднят"
+    _refresh_ui()
+
+func _toggle_rope() -> void:
+    rope_fixed = not rope_fixed
+    _refresh_ui()
+
+func _next_car() -> void:
+    current_car = current_car % 3 + 1
+    player.global_position.z = float(current_car - 2) * 12.0
+    status_label.text = "Ты перешёл на вагон %d" % current_car
+    _refresh_ui()
+
+func _toggle_run() -> void:
+    running = not running
+    run_button.text = "ИДЁТ БЕГ" if running else "БЕГ"
+    
+func _move_left() -> void:
+    move_axis.x = -1.0
+    await get_tree().create_timer(0.18).timeout
+    move_axis.x = 0.0
+
+func _move_right() -> void:
+    move_axis.x = 1.0
+    await get_tree().create_timer(0.18).timeout
+    move_axis.x = 0.0
+
+func _move_forward() -> void:
+    move_axis.y = -1.0
+    await get_tree().create_timer(0.18).timeout
+    move_axis.y = 0.0
+
+func _move_back() -> void:
+    move_axis.y = 1.0
+    await get_tree().create_timer(0.18).timeout
+    move_axis.y = 0.0
+
+func _on_speed_changed(value: float) -> void:
+    speed_kmh = clampf(value, 1.0, 10000000.0)
+
+func _update_hud() -> void:
+    if not is_instance_valid(status_label):
+        return
+    match phase:
+        Phase.APARTMENT: status_label.text = "КВАРТИРА • Подойди к двери и выходи на вокзал"
+        Phase.STATION: status_label.text = "ВОКЗАЛ • Найди лестницу и залезь на Сапсан"
+        Phase.TRAIN:
+            status_label.text = "СКОРОСТЬ: %s км/ч   |   ТБ: %d%%   |   ВАГОН %d/3" % [str(int(speed_kmh)), int(threat * 100.0), current_car]
+        Phase.FOREST: status_label.text = "ЛЕС • Найди случайное бомбоубежище и спрячься"
+        Phase.BUNKER:
+            status_label.text = "БОМБОУБЕЖИЩЕ • ПРОТИВОГАЗ: %s" % ("НАДЕТ" if mask_worn else ("В РУКЕ" if mask_in_hand else ("ЕСТЬ" if mask_owned else "НА ПОЛКЕ")))
+        Phase.OTHER_TRAIN: status_label.text = "ПЕРЕСАДКА • ТБ потерял твой след"
+        Phase.DEAD: status_label.text = "ТЫ ПРОИГРАЛ • Нажми рестарт"
+
+func _input(event: InputEvent) -> void:
+    if event is InputEventScreenTouch:
+        if event.pressed:
+            if event.position.x < 330 and event.position.y > 470:
+                joystick_touch = event.index
+                joystick_origin = event.position
+                dragging_joystick = true
+            elif event.position.x > 330:
+                look_touch = event.index
+        else:
+            if event.index == joystick_touch:
+                joystick_touch = -1
+                dragging_joystick = false
+                move_axis = Vector2.ZERO
+            if event.index == look_touch:
+                look_touch = -1
+    elif event is InputEventScreenDrag:
+        if event.index == joystick_touch:
+            move_axis = ((event.position - joystick_origin) / 70.0).limit_length(1.0)
+        elif event.index == look_touch:
+            look_delta += event.relative
+    elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+        look_delta += event.relative
+
