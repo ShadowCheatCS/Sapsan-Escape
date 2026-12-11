@@ -45,7 +45,12 @@ jobs:
           EOF
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - name: Validate Godot project
-        run: godot --headless --editor --path . --quit
+        run: |
+          set -o pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-check.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-check.log; then
+            exit 1
+          fi
       - name: Export Android APK
         run: |
           mkdir -p build
