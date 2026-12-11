@@ -424,6 +424,7 @@ func _build_phase() -> void:
             player.global_position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.18, -13)
         Phase.DEAD:
             _build_dead()
+    _apply_render_distance()
     _refresh_ui()
 
 func _board_train() -> void:
