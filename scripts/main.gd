@@ -42,6 +42,10 @@ var target_speed_kmh := 80.0
 var door_open := false
 var door_angle := 0.0
 var stopped_time := 0.0
+var route_distance := 0.0
+var station_stop_active := false
+var station_stop_timer := 0.0
+var station_stop_index := 0
 var threat := 0.0
 var pantograph_down := false
 var pantograph_shaking := false
@@ -107,9 +111,35 @@ func _process(delta: float) -> void:
         _refresh_context_button()
     if phase == Phase.TRAIN:
         target_speed_kmh = clampf(target_speed_kmh, 0.0, train_top_speeds[selected_train])
-        speed_kmh = move_toward(speed_kmh, target_speed_kmh, 28.0 * delta)
         if train_moving and is_instance_valid(train_root):
-            train_root.position.z -= (speed_kmh / 3.6) * delta
+            if station_stop_active:
+                station_stop_timer += delta
+                target_speed_kmh = 0.0
+                if station_stop_timer >= 7.0:
+                    station_stop_active = false
+                    station_stop_timer = 0.0
+                    station_stop_index += 1
+                    target_speed_kmh = train_top_speeds[selected_train]
+                    status_label.text = "ОТПРАВЛЕНИЕ • СЛЕДУЮЩАЯ СТАНЦИЯ"
+            else:
+                var next_stop_distance := 260.0
+                var distance_to_stop := next_stop_distance - fposmod(route_distance, next_stop_distance)
+                if distance_to_stop < 55.0:
+                    target_speed_kmh = lerpf(0.0, train_top_speeds[selected_train], clampf(distance_to_stop / 55.0, 0.0, 1.0))
+                else:
+                    target_speed_kmh = train_top_speeds[selected_train]
+            speed_kmh = move_toward(speed_kmh, target_speed_kmh, 34.0 * delta)
+            var travelled := (speed_kmh / 3.6) * delta
+            train_root.position.z -= travelled
+            route_distance += travelled
+            if not station_stop_active and fposmod(route_distance, 260.0) < travelled and speed_kmh <= 2.0:
+                station_stop_active = true
+                station_stop_timer = 0.0
+                speed_kmh = 0.0
+                target_speed_kmh = 0.0
+                status_label.text = "СТАНЦИЯ %d • ПОЕЗД ОСТАНОВИЛСЯ" % (station_stop_index + 1)
+        else:
+            speed_kmh = move_toward(speed_kmh, target_speed_kmh, 28.0 * delta)
         if is_instance_valid(scenery_root) and speed_kmh > 1.0:
             var world_speed := speed_kmh / 10.8
             scenery_root.position.z = fposmod(scenery_root.position.z + world_speed * delta, 70.0) - 35.0
@@ -390,7 +420,7 @@ func _board_train() -> void:
     if not is_instance_valid(train_root) or player_on_train:
         return
     player.reparent(train_root, true)
-    player.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.20, -13.0)
+    player.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.22, -13.0)
     player.velocity = Vector3.ZERO
     player_on_train = true
     phase = Phase.TRAIN
@@ -399,8 +429,11 @@ func _board_train() -> void:
     stopped_time = 0.0
     threat = 0.0
     train_moving = true
+    route_distance = 0.0
+    station_stop_active = false
+    station_stop_timer = 0.0
     guard_alert = false
-    status_label.text = "ТЫ НА ПОЕЗДЕ • ОН НАЧИНАЕТ ДВИЖЕНИЕ И УСКОРЯЕТСЯ"
+    status_label.text = "ТЫ НА ПОЕЗДЕ • ОТПРАВЛЕНИЕ"
     _refresh_ui()
 
 func _set_phase(next_phase: Phase) -> void:
@@ -830,7 +863,7 @@ func _build_station() -> void:
     for i in range(18):
         var x := -45.0 + float(i) * 5.3
         _box(world_root, Vector3(x, 2.5, -10), Vector3(0.22, 5, 0.22), Color(0.12, 0.16, 0.19), false)
-    _build_train_model(Vector3(0, 0.25, -2.0), false)
+    _build_train_model(Vector3(0, 0.25, -2.0), true)
     _box(world_root, Vector3(-7, 0.3, 4), Vector3(1.4, 0.6, 1.4), Color(0.65, 0.66, 0.67))
     _make_ladder(Vector3(3.25, 0.0, -2.0))
     _label3d("ВОКЗАЛ • ПЛАТФОРМА", Vector3(-10, 4, -10), 0.42, Color.WHITE)
@@ -1181,7 +1214,7 @@ func _can_interact() -> bool:
     if phase == Phase.APARTMENT:
         return player.global_position.distance_to(Vector3(17.0, 0, 36.0)) < 3.5
     if phase == Phase.STATION:
-        return player.global_position.distance_to(Vector3(3.25, 0, -2.0)) < 9.0
+        return is_instance_valid(train_root) and player.global_position.distance_to(Vector3(3.25, 0, -2.0)) < 10.0
     return false
 
 func _refresh_context_button() -> void:
@@ -1240,12 +1273,8 @@ func _interact() -> void:
             status_label.text = "ПОДОЙДИ К ДВЕРИ И ВЫЙДИ ЧЕРЕЗ НЕЁ"
         Phase.STATION:
             if player.global_position.distance_to(Vector3(3.25, 0, -2.0)) < 9.0:
-                speed_kmh = 80.0
-                target_speed_kmh = 80.0
-                stopped_time = 0.0
-                threat = 0.0
                 current_car = 1
-                _set_phase(Phase.TRAIN)
+                _board_train()
             else:
                 status_label.text = "Найди лестницу у поезда и подойди к ней!"
         Phase.TRAIN:
