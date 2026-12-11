@@ -458,7 +458,7 @@ func _build_town() -> void:
         arrow.pixel_size = 0.012
         arrow.modulate = Color(1.0, 0.78, 0.08)
         world_root.add_child(arrow)
-    _box(world_root, Vector3(0, 3.8, -54), Vector3(54, 7.6, 1.0), Color(0.45, 0.48, 0.5))
+    _box(world_root, Vector3(0, 7.8, -54), Vector3(54, 0.5, 1.0), Color(0.45, 0.48, 0.5), false)
     _box(world_root, Vector3(0, 0.15, -47), Vector3(60, 0.3, 18), Color(0.28, 0.3, 0.32), false)
     _label3d("Ж/Д ВОКЗАЛ • ПОСТ ОХРАНЫ", Vector3(-12, 5.5, -53), 0.45, Color.WHITE)
     _build_train_model(Vector3(0, 0.25, -49), false)
@@ -791,7 +791,7 @@ func _refresh_ui() -> void:
     car_button.visible = phase == Phase.TRAIN
     forest_button.visible = phase == Phase.STATION
     transfer_button.visible = phase == Phase.TRAIN and speed_kmh > 120.0
-    run_button.visible = phase == Phase.FOREST
+    run_button.visible = phase == Phase.FOREST or phase == Phase.TOWN
     jump_button.visible = phase != Phase.DEAD
     interact_button.visible = phase != Phase.LOBBY
     interact_button.text = _context_action()
