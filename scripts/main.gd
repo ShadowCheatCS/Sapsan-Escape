@@ -5,8 +5,9 @@ enum Phase { LOBBY, APARTMENT, TOWN, HOUSE, STATION, TRAIN, FOREST, BUNKER, OTHE
 var phase: Phase = Phase.LOBBY
 var selected_train := 0
 var selected_map := 0
-var graphics_level := 1
-var resolution_mode := 1
+var graphics_level := 0
+var resolution_mode := 0
+var material_cache: Dictionary = {}
 var return_position := Vector3.ZERO
 var door_pivot: Node3D
 var door_pivots: Array[Node3D] = []
@@ -92,6 +93,7 @@ func _ready() -> void:
     _make_world_root()
     _make_player()
     _make_ui()
+    get_viewport().scaling_3d_scale = 0.75
     phase = Phase.LOBBY
     _build_phase()
 
@@ -422,14 +424,18 @@ func _add_lighting() -> void:
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -32, 0)
     sun.light_energy = 1.15
-    sun.shadow_enabled = true
+    sun.shadow_enabled = graphics_level >= 2
     world_root.add_child(sun)
 
 func _mat(color_value: Color, roughness := 0.82, metallic := 0.0) -> StandardMaterial3D:
+    var key := "%s|%.3f|%.3f" % [str(color_value), roughness, metallic]
+    if material_cache.has(key):
+        return material_cache[key] as StandardMaterial3D
     var m := StandardMaterial3D.new()
     m.albedo_color = color_value
     m.roughness = roughness
     m.metallic = metallic
+    material_cache[key] = m
     return m
 
 func _box(parent: Node3D, pos: Vector3, size: Vector3, color_value: Color, collision := true, metallic := 0.0) -> MeshInstance3D:
@@ -443,6 +449,7 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, color_value: Color, colli
         mesh.size = size
         mesh_instance.mesh = mesh
         mesh_instance.material_override = _mat(color_value, 0.75, metallic)
+        mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         static_body.add_child(mesh_instance)
         var shape_node := CollisionShape3D.new()
         var shape := BoxShape3D.new()
@@ -456,6 +463,7 @@ func _box(parent: Node3D, pos: Vector3, size: Vector3, color_value: Color, colli
     mesh_instance.mesh = mesh
     mesh_instance.position = pos
     mesh_instance.material_override = _mat(color_value, 0.75, metallic)
+    mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     body.add_child(mesh_instance)
     return mesh_instance
 
@@ -468,6 +476,7 @@ func _cylinder(parent: Node3D, pos: Vector3, radius: float, height: float, color
     mesh_instance.mesh = mesh
     mesh_instance.position = pos
     mesh_instance.material_override = _mat(color_value, 0.65, 0.15)
+    mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     parent.add_child(mesh_instance)
 
 func _floor(color_value: Color, dimensions := Vector3(70, 0.5, 70)) -> void:
@@ -519,8 +528,8 @@ func _build_town() -> void:
         arrow.pixel_size = 0.011
         arrow.modulate = Color(1.0, 0.78, 0.08)
         world_root.add_child(arrow)
-    for i in range(18):
-        var z := 42.0 - float(i) * 7.5
+    for i in range(10):
+        var z := 42.0 - float(i) * 13.5
         _tree(Vector3(-29.0 - rng.randf_range(0, 5), 0, z), rng.randf_range(0.8, 1.2))
         _tree(Vector3(29.0 + rng.randf_range(0, 5), 0, z - 2.5), rng.randf_range(0.8, 1.2))
     if selected_map == 2:
@@ -618,13 +627,13 @@ func _near_house_door() -> bool:
     return is_instance_valid(active_door)
 
 func _build_trackside_greenery() -> void:
-    for i in range(28):
-        var z := -5.0 - float(i) * 4.0
+    for i in range(14):
+        var z := -5.0 - float(i) * 8.0
         _tree(Vector3(-12.0 - rng.randf_range(0, 5), 0, z), rng.randf_range(0.9, 1.45))
         _tree(Vector3(12.0 + rng.randf_range(0, 5), 0, z - 1.8), rng.randf_range(0.9, 1.45))
     for side in [-1, 1]:
-        for i in range(16):
-            var z := -8.0 - float(i) * 7.0
+        for i in range(9):
+            var z := -8.0 - float(i) * 12.0
             _cylinder(world_root, Vector3(float(side) * 5.0, 3.2, z), 0.08, 6.4, Color(0.17, 0.19, 0.2))
             _box(world_root, Vector3(float(side) * 5.0, 6.4, z), Vector3(0.9, 0.12, 0.16), Color(0.12, 0.13, 0.14), false)
 
@@ -759,7 +768,7 @@ func _lobby_toggle_settings() -> void:
 
 func _lobby_cycle_resolution() -> void:
     resolution_mode = (resolution_mode + 1) % 3
-    get_viewport().scaling_3d_scale = [0.75, 1.0, 1.25][resolution_mode]
+    get_viewport().scaling_3d_scale = [0.75, 0.85, 1.0][resolution_mode]
     _refresh_ui()
 
 func _lobby_cycle_graphics() -> void:
@@ -773,7 +782,7 @@ func _apply_graphics_settings() -> void:
         env_node.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC if graphics_level > 0 else Environment.TONE_MAPPER_LINEAR
     for node in world_root.get_children():
         if node is DirectionalLight3D:
-            node.shadow_enabled = graphics_level > 0
+            node.shadow_enabled = graphics_level >= 2
 
 func _build_apartment() -> void:
     _floor(Color(0.32, 0.29, 0.26), Vector3(12, 0.5, 12))
@@ -947,7 +956,7 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
 func _build_forest_backdrop() -> void:
     scenery_root = Node3D.new()
     world_root.add_child(scenery_root)
-    for i in range(50):
+    for i in range(22):
         var x := rng.randf_range(-45, 45)
         var z := rng.randf_range(-35, 35)
         if absf(x) < 8 and absf(z) < 8:
@@ -957,7 +966,7 @@ func _build_forest_backdrop() -> void:
 func _tree(pos: Vector3, scale_value: float) -> void:
     var tree_parent: Node3D = scenery_root if is_instance_valid(scenery_root) else world_root
     _cylinder(tree_parent, pos + Vector3(0, 2.0 * scale_value, 0), 0.28 * scale_value, 4.0 * scale_value, Color(0.20, 0.12, 0.065))
-    for branch in range(3):
+    for branch in range(1):
         var branch_mesh := MeshInstance3D.new()
         var branch_shape := CylinderMesh.new()
         branch_shape.top_radius = 0.035 * scale_value
@@ -969,7 +978,7 @@ func _tree(pos: Vector3, scale_value: float) -> void:
         branch_mesh.rotation.x = sin(float(branch) * TAU / 3.0) * 0.5
         branch_mesh.material_override = _mat(Color(0.22, 0.13, 0.07), 1.0)
         tree_parent.add_child(branch_mesh)
-    for crown_index in range(4):
+    for crown_index in range(2):
         var crown := MeshInstance3D.new()
         var mesh := SphereMesh.new()
         mesh.radius = (1.25 if crown_index == 0 else 1.05) * scale_value
@@ -977,7 +986,9 @@ func _tree(pos: Vector3, scale_value: float) -> void:
         crown.mesh = mesh
         var angle := float(crown_index) * TAU / 3.0
         crown.position = pos + Vector3(cos(angle) * 0.72 * scale_value, (3.5 if crown_index == 0 else 4.25) * scale_value, sin(angle) * 0.72 * scale_value)
-        crown.material_override = _mat(Color(0.045 + rng.randf() * 0.035, 0.18 + rng.randf() * 0.09, 0.065), 1.0)
+        crown.material_override = _mat(Color(0.055, 0.22, 0.075), 1.0)
+        crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        crown.visibility_range_end = 85.0
         tree_parent.add_child(crown)
 
 func _build_forest() -> void:
