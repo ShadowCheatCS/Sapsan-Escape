@@ -14,6 +14,8 @@ var speed_kmh := 80.0
 var stopped_time := 0.0
 var threat := 0.0
 var pantograph_down := false
+var pantograph_shaking := false
+var pantograph_frame: Node3D
 var rope_fixed := false
 var mask_owned := false
 var mask_in_hand := false
@@ -35,6 +37,7 @@ var rope_button: Button
 var car_button: Button
 var forest_button: Button
 var transfer_button: Button
+var shake_button: Button
 var left_button: Button
 var right_button: Button
 var run_button: Button
@@ -202,7 +205,7 @@ func _build_phase() -> void:
             player.global_position = Vector3(-7, 0.9, 5)
         Phase.TRAIN:
             _build_train()
-            player.global_position = Vector3(0, 4.95, 0)
+            player.global_position = Vector3(0, 4.95, -13)
         Phase.FOREST:
             _build_forest()
             player.global_position = Vector3(-8, 0.9, 0)
@@ -509,7 +512,7 @@ func _toggle_rope() -> void:
 
 func _next_car() -> void:
     current_car = current_car % 3 + 1
-    player.global_position.z = float(current_car - 2) * 12.0
+    player.global_position.z = float(current_car - 2) * 13.0
     status_label.text = "Ты перешёл на вагон %d" % current_car
     _refresh_ui()
 
