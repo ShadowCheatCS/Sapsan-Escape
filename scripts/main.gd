@@ -170,7 +170,7 @@ func _make_ui() -> void:
     status_label.add_theme_color_override("font_color", Color.WHITE)
     ui.add_child(status_label)
     speed_slider = HSlider.new()
-    speed_slider.min_value = 1
+    speed_slider.min_value = 0
     speed_slider.max_value = 10000000
     speed_slider.step = 1
     speed_slider.value = speed_kmh
@@ -459,6 +459,19 @@ func _spawn_tb(pos: Vector3) -> void:
     _box(monster, Vector3(0, 1.0, 0), Vector3(0.9, 2.0, 0.55), Color(0.12, 0.12, 0.14), false)
     _cylinder(monster, Vector3(0, 2.2, 0), 0.42, 0.75, Color(0.48, 0.45, 0.4))
     _box(monster, Vector3(0, 2.15, -0.32), Vector3(0.48, 0.13, 0.06), Color(0.8, 0.08, 0.04), false)
+    _box(monster, Vector3(-0.62, 1.25, 0), Vector3(0.28, 1.0, 0.3), Color(0.11, 0.11, 0.13), false)
+    _box(monster, Vector3(0.62, 1.25, 0), Vector3(0.28, 1.0, 0.3), Color(0.11, 0.11, 0.13), false)
+    _box(monster, Vector3(-0.23, -0.08, 0), Vector3(0.28, 0.65, 0.32), Color(0.08, 0.08, 0.1), false)
+    _box(monster, Vector3(0.23, -0.08, 0), Vector3(0.28, 0.65, 0.32), Color(0.08, 0.08, 0.1), false)
+    for eye_x in [-0.13, 0.13]:
+        var eye := MeshInstance3D.new()
+        var eye_mesh := SphereMesh.new()
+        eye_mesh.radius = 0.07
+        eye_mesh.height = 0.14
+        eye.mesh = eye_mesh
+        eye.position = Vector3(eye_x, 2.25, -0.39)
+        eye.material_override = _mat(Color(1.0, 0.04, 0.015), 0.2, 0.0)
+        monster.add_child(eye)
 
 func _build_bunker() -> void:
     _floor(Color(0.12, 0.13, 0.14), Vector3(24, 0.5, 24))
@@ -655,7 +668,7 @@ func _move_back() -> void:
     move_axis.y = 0.0
 
 func _on_speed_changed(value: float) -> void:
-    speed_kmh = clampf(value, 1.0, 10000000.0)
+    speed_kmh = clampf(value, 0.0, 10000000.0)
 
 func _update_hud() -> void:
     if not is_instance_valid(status_label):
