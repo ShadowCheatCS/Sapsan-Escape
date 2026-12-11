@@ -779,7 +779,7 @@ func _input(event: InputEvent) -> void:
                 look_touch = -1
     elif event is InputEventScreenDrag:
         if event.index == joystick_touch:
-            var offset := event.position - joystick_origin
+            var offset: Vector2 = event.position - joystick_origin
             move_axis = (offset / 58.0).limit_length(1.0)
             var knob_offset := move_axis * 40.0
             joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5 + knob_offset
