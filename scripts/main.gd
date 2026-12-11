@@ -562,6 +562,14 @@ func _restart_game() -> void:
     running = false
     _set_phase(Phase.APARTMENT)
 
+func _go_forest() -> void:
+    if phase == Phase.STATION:
+        _set_phase(Phase.FOREST)
+
+func _jump_train() -> void:
+    if phase == Phase.TRAIN and speed_kmh > 120.0:
+        _set_phase(Phase.OTHER_TRAIN)
+
 func _toggle_shake() -> void:
     pantograph_shaking = not pantograph_shaking
     shake_button.text = "ОСТАНОВИТЬ РАСКАЧИВАНИЕ" if pantograph_shaking else "РАСКАЧАТЬ ПАНТОГРАФ"
