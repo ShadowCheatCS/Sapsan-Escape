@@ -25,6 +25,7 @@ var mask_worn := false
 var current_car := 1
 var player_on_train := false
 var forest_bunker_x := 0.0
+var transfer_train_pos := Vector3(32, 0, -16)
 var running := false
 var dragging_joystick := false
 var joystick_origin := Vector2.ZERO
@@ -178,6 +179,8 @@ func _make_ui() -> void:
     run_button = _add_button("БЕГ", Vector2(24, 475), Vector2(100, 46), _toggle_run)
     interact_button = _add_button("ВЗАИМОДЕЙСТВИЕ", Vector2(1000, 600), Vector2(250, 76), _interact)
     panto_button = _add_button("ОПУСТИТЬ ПАНТОГРАФ", Vector2(970, 500), Vector2(280, 58), _toggle_pantograph)
+    panto_button.button_down.connect(_set_pantograph_down.bind(true))
+    panto_button.button_up.connect(_set_pantograph_down.bind(false))
     rope_button = _add_button("ПРИВЯЗАТЬ ВЕРЁВКУ", Vector2(970, 430), Vector2(280, 58), _toggle_rope)
     car_button = _add_button("СМЕНИТЬ ВАГОН", Vector2(970, 360), Vector2(280, 58), _next_car)
     forest_button = _add_button("УБЕЖАТЬ В ЛЕС", Vector2(970, 220), Vector2(280, 58), _go_forest)
@@ -412,6 +415,9 @@ func _build_forest() -> void:
     _box(world_root, Vector3(forest_bunker_x, 1.2, 3.08), Vector3(2.2, 2.2, 0.12), Color(0.035, 0.045, 0.05), false)
     _box(world_root, Vector3(forest_bunker_x, 2.5, 0), Vector3(6.4, 0.3, 6.4), Color(0.19, 0.22, 0.21), false)
     _label3d("УБЕЖИЩЕ", Vector3(forest_bunker_x - 2, 3.0, 3.4), 0.28, Color.WHITE)
+    if mask_worn:
+        _build_train_model(transfer_train_pos, true)
+        _label3d("ПОЕЗД НА СТАНЦИИ", transfer_train_pos + Vector3(-5, 6, 0), 0.34, Color.WHITE)
     _spawn_tb(Vector3(-16, 0, -5))
 
 func _spawn_tb(pos: Vector3) -> void:
@@ -481,7 +487,10 @@ func _context_action() -> String:
         Phase.APARTMENT: return "ВЫЙТИ К ВОКЗАЛУ"
         Phase.STATION: return "ЗАЛЕЗТЬ НА САПСАН"
         Phase.TRAIN: return "СЛЕЗТЬ С ПОЕЗДА"
-        Phase.FOREST: return "ВОЙТИ В БУНКЕР" if player.global_position.distance_to(Vector3(forest_bunker_x, 0, 0)) < 6.5 else "БЕЖАТЬ К УКРЫТИЮ"
+        Phase.FOREST:
+            if mask_worn:
+                return "ПРЫГНУТЬ НА ДРУГОЙ ПОЕЗД" if player.global_position.distance_to(transfer_train_pos) < 10.0 else "БЕЖАТЬ К ДРУГОМУ ПОЕЗДУ"
+            return "ВОЙТИ В БУНКЕР" if player.global_position.distance_to(Vector3(forest_bunker_x, 0, 0)) < 6.5 else "БЕЖАТЬ К УКРЫТИЮ"
         Phase.BUNKER:
             if not mask_owned: return "ВЗЯТЬ ПРОТИВОГАЗ"
             if not mask_in_hand: return "ВЗЯТЬ В РУКУ"
@@ -506,7 +515,12 @@ func _interact() -> void:
             else:
                 status_label.text = "Сначала останови поезд!"
         Phase.FOREST:
-            if player.global_position.distance_to(Vector3(forest_bunker_x, 0, 0)) < 7.0:
+            if mask_worn:
+                if player.global_position.distance_to(transfer_train_pos) < 10.0:
+                    _set_phase(Phase.OTHER_TRAIN)
+                else:
+                    status_label.text = "Беги к поезду на станции!"
+            elif player.global_position.distance_to(Vector3(forest_bunker_x, 0, 0)) < 7.0:
                 _set_phase(Phase.BUNKER)
             else:
                 status_label.text = "Бункер впереди — беги к нему!"
@@ -539,10 +553,14 @@ func _restart_game() -> void:
     running = false
     _set_phase(Phase.APARTMENT)
 
-func _toggle_pantograph() -> void:
-    pantograph_down = not pantograph_down
-    status_label.text = "Пантограф опущен" if pantograph_down else "Пантограф поднят"
+func _set_pantograph_down(is_down: bool) -> void:
+    pantograph_down = is_down
+    if is_instance_valid(status_label):
+        status_label.text = "Пантограф опущен" if pantograph_down else "Пантограф поднят"
     _refresh_ui()
+
+func _toggle_pantograph() -> void:
+    _set_pantograph_down(not pantograph_down)
 
 func _toggle_rope() -> void:
     rope_fixed = not rope_fixed
