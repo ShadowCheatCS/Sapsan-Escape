@@ -33,6 +33,8 @@ var action_button: Button
 var panto_button: Button
 var rope_button: Button
 var car_button: Button
+var forest_button: Button
+var transfer_button: Button
 var left_button: Button
 var right_button: Button
 var run_button: Button
@@ -150,6 +152,8 @@ func _make_ui() -> void:
     panto_button = _add_button("ОПУСТИТЬ ПАНТОГРАФ", Vector2(970, 500), Vector2(280, 58), _toggle_pantograph)
     rope_button = _add_button("ПРИВЯЗАТЬ ВЕРЁВКУ", Vector2(970, 430), Vector2(280, 58), _toggle_rope)
     car_button = _add_button("СМЕНИТЬ ВАГОН", Vector2(970, 360), Vector2(280, 58), _next_car)
+    forest_button = _add_button("УБЕЖАТЬ В ЛЕС", Vector2(970, 220), Vector2(280, 58), _go_forest)
+    transfer_button = _add_button("ПРЫГНУТЬ НА ДРУГОЙ ПОЕЗД", Vector2(970, 150), Vector2(280, 58), _jump_train)
     left_button = _add_button("ВЛЕВО", Vector2(970, 290), Vector2(130, 54), _move_left)
     right_button = _add_button("ВПРАВО", Vector2(1120, 290), Vector2(130, 54), _move_right)
     _refresh_ui()
@@ -192,19 +196,19 @@ func _build_phase() -> void:
     match phase:
         Phase.APARTMENT:
             _build_apartment()
-            player.global_position = Vector3(0, 0.2, 4)
+            player.global_position = Vector3(0, 0.9, 4)
         Phase.STATION:
             _build_station()
-            player.global_position = Vector3(-7, 0.2, 5)
+            player.global_position = Vector3(-7, 0.9, 5)
         Phase.TRAIN:
             _build_train()
-            player.global_position = Vector3(0, 3.15, 0)
+            player.global_position = Vector3(0, 4.95, 0)
         Phase.FOREST:
             _build_forest()
-            player.global_position = Vector3(-8, 0.2, 0)
+            player.global_position = Vector3(-8, 0.9, 0)
         Phase.BUNKER:
             _build_bunker()
-            player.global_position = Vector3(0, 0.2, 4)
+            player.global_position = Vector3(0, 0.9, 4)
         Phase.OTHER_TRAIN:
             _build_other_train()
             player.global_position = Vector3(0, 3.15, 0)
@@ -335,7 +339,7 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
     _box(train, Vector3(0, 2.0, -20.0), Vector3(5.7, 3.0, 1.5), Color(0.76, 0.8, 0.82))
     _box(train, Vector3(0, 3.83, -13.0), Vector3(1.2, 0.22, 4.0), Color(0.14, 0.16, 0.18), false, 0.6)
     if roof_walkable:
-        _box(train, Vector3(0, 4.0, 0), Vector3(5.4, 0.16, 38), Color(0.67, 0.7, 0.72), false)
+        _box(train, Vector3(0, 4.0, 0), Vector3(5.4, 0.16, 38), Color(0.67, 0.7, 0.72), true)
         _box(train, Vector3(0, 5.2, -3.5), Vector3(0.22, 0.12, 3.5), Color(0.08, 0.09, 0.1), false, 0.8)
         _box(train, Vector3(-1.7, 4.2, -3.5), Vector3(0.15, 0.6, 0.15), Color(0.13, 0.14, 0.15), false, 0.8)
         _box(train, Vector3(1.7, 4.2, -3.5), Vector3(0.15, 0.6, 0.15), Color(0.13, 0.14, 0.15), false, 0.8)
@@ -416,6 +420,8 @@ func _refresh_ui() -> void:
     panto_button.visible = phase == Phase.TRAIN
     rope_button.visible = phase == Phase.TRAIN
     car_button.visible = phase == Phase.TRAIN
+    forest_button.visible = phase == Phase.STATION
+    transfer_button.visible = phase == Phase.TRAIN and speed_kmh > 120.0
     left_button.visible = phase == Phase.STATION or phase == Phase.FOREST
     right_button.visible = left_button.visible
     run_button.visible = phase == Phase.FOREST
