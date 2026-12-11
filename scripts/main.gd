@@ -82,6 +82,8 @@ var rng := RandomNumberGenerator.new()
 const WALK_SPEED := 5.2
 const RUN_SPEED := 9.0
 const TRAIN_LENGTH := 28.0
+const TRAIN_MODEL_FILES := ["red-high-speed-train.glb", "commuter-electric-train.glb", "diesel-passenger-railcar.glb", "blue-freight-diesel-locomotive.glb", "blue-freight-diesel-locomotive.glb", "blue-metro-train-car.glb", "red-steam-locomotive.glb", "diesel-passenger-railcar.glb"]
+const TRAIN_ROOF_HEIGHTS := [4.05, 3.28, 2.98, 3.36, 3.36, 3.49, 4.96, 2.98]
 
 func _ready() -> void:
     rng.randomize()
@@ -355,7 +357,7 @@ func _build_phase() -> void:
             player.global_position = Vector3(-1.0, 0.02, 3.0)
         Phase.TRAIN:
             _build_train()
-            player.global_position = Vector3(0, 4.1, -13)
+            player.global_position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.18, -13)
         Phase.FOREST:
             _build_forest()
             player.global_position = Vector3(-8, 0.02, 0)
@@ -364,7 +366,7 @@ func _build_phase() -> void:
             player.global_position = Vector3(0, 0.02, 4)
         Phase.OTHER_TRAIN:
             _build_other_train()
-            player.global_position = Vector3(0, 4.1, -13)
+            player.global_position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.18, -13)
         Phase.DEAD:
             _build_dead()
     _refresh_ui()
@@ -780,6 +782,33 @@ func _build_train_model(origin: Vector3, roof_walkable: bool) -> void:
     var train := Node3D.new()
     train.position = origin
     world_root.add_child(train)
+    var model_path := "res://assets/trains/" + TRAIN_MODEL_FILES[selected_train]
+    var real_train_scene: PackedScene = load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
+    if real_train_scene != null:
+        for car in range(3):
+            var car_z := float(car) * 10.0 - 10.0
+            var real_car := real_train_scene.instantiate() as Node3D
+            real_car.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] * 0.5, car_z)
+            real_car.scale = Vector3.ONE * 4.4
+            train.add_child(real_car)
+            if roof_walkable:
+                var roof_body := StaticBody3D.new()
+                roof_body.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train], car_z)
+                train.add_child(roof_body)
+                var roof_collision := CollisionShape3D.new()
+                var roof_shape := BoxShape3D.new()
+                roof_shape.size = Vector3(4.4, 0.18, 8.4)
+                roof_collision.shape = roof_shape
+                roof_body.add_child(roof_collision)
+        if roof_walkable:
+            pantograph_frame = Node3D.new()
+            pantograph_frame.position = Vector3(0, TRAIN_ROOF_HEIGHTS[selected_train] + 0.08, -10.0)
+            train.add_child(pantograph_frame)
+            _box(pantograph_frame, Vector3(-0.65, 0.35, 0), Vector3(0.14, 0.8, 0.14), Color(0.13, 0.14, 0.15), false, 0.8)
+            _box(pantograph_frame, Vector3(0.65, 0.35, 0), Vector3(0.14, 0.8, 0.14), Color(0.13, 0.14, 0.15), false, 0.8)
+            _box(pantograph_frame, Vector3(0, 0.78, 0), Vector3(1.5, 0.12, 0.14), Color(0.12, 0.13, 0.14), false, 0.8)
+            _box(pantograph_frame, Vector3(0, 1.15, 0), Vector3(2.2, 0.08, 0.12), Color(0.08, 0.09, 0.1), false, 0.6)
+        return
     var shell_color: Color = [Color(0.79, 0.82, 0.83), Color(0.76, 0.85, 0.91), Color(0.77, 0.78, 0.73), Color(0.2, 0.23, 0.27), Color(0.28, 0.3, 0.32), Color(0.66, 0.7, 0.72), Color(0.12, 0.14, 0.16), Color(0.34, 0.38, 0.4)][selected_train]
     for car in range(3):
         var z := float(car) * 13.0 - 13.0
