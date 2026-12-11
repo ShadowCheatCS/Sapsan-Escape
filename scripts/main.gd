@@ -48,6 +48,9 @@ var left_button: Button
 var right_button: Button
 var run_button: Button
 var interact_button: Button
+var jump_button: Button
+var joystick_base: Panel
+var joystick_knob: Panel
 var action_hold := false
 var world_time := 0.0
 var rng := RandomNumberGenerator.new()
@@ -192,11 +195,21 @@ func _make_ui() -> void:
     speed_slider.size = Vector2(540, 34)
     speed_slider.value_changed.connect(_on_speed_changed)
     ui.add_child(speed_slider)
-    _add_button("◀", Vector2(24, 570), Vector2(86, 86), _move_left)
-    _add_button("▶", Vector2(210, 570), Vector2(86, 86), _move_right)
-    _add_button("▲", Vector2(117, 520), Vector2(86, 86), _move_forward)
-    _add_button("▼", Vector2(117, 615), Vector2(86, 70), _move_back)
-    run_button = _add_button("БЕГ", Vector2(24, 475), Vector2(100, 46), _toggle_run)
+    joystick_base = Panel.new()
+    joystick_base.position = Vector2(58, 500)
+    joystick_base.size = Vector2(148, 148)
+    joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    joystick_base.add_theme_stylebox_override("panel", _joystick_style(Color(0.08, 0.13, 0.18, 0.42), Color(0.65, 0.78, 0.86, 0.72)))
+    ui.add_child(joystick_base)
+    joystick_knob = Panel.new()
+    joystick_knob.size = Vector2(64, 64)
+    joystick_knob.position = Vector2(42, 42)
+    joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    joystick_knob.add_theme_stylebox_override("panel", _joystick_style(Color(0.35, 0.58, 0.72, 0.88), Color(0.82, 0.92, 1.0, 0.95)))
+    joystick_base.add_child(joystick_knob)
+    joystick_base.visible = false
+    run_button = _add_button("БЕГ", Vector2(24, 440), Vector2(100, 46), _toggle_run)
+    jump_button = _add_button("ПРЫЖОК", Vector2(1110, 570), Vector2(140, 90), _jump)
     interact_button = _add_button("ВЗАИМОДЕЙСТВИЕ", Vector2(1000, 600), Vector2(250, 76), _interact)
     panto_button = _add_button("ОПУСТИТЬ ПАНТОГРАФ", Vector2(970, 500), Vector2(280, 58), _toggle_pantograph)
     panto_button.pressed.disconnect(_toggle_pantograph)
@@ -222,6 +235,14 @@ func _add_button(text_value: String, pos: Vector2, dimensions: Vector2, callback
     b.pressed.connect(callback)
     ui.add_child(b)
     return b
+
+func _joystick_style(fill: Color, outline: Color) -> StyleBoxFlat:
+    var style := StyleBoxFlat.new()
+    style.bg_color = fill
+    style.border_color = outline
+    style.set_border_width_all(3)
+    style.set_corner_radius_all(80)
+    return style
 
 func _button_style(color_value: Color) -> StyleBoxFlat:
     var style := StyleBoxFlat.new()
@@ -389,6 +410,7 @@ func _build_train() -> void:
     _floor(Color(0.16, 0.18, 0.19), Vector3(100, 0.5, 100))
     _build_train_model(Vector3.ZERO, true)
     _build_forest_backdrop()
+    _build_escape_area()
     _label3d("САПСАН • КРЫША", Vector3(-7, 6.0, -2.8), 0.4, Color.WHITE)
     player_on_train = true
 
@@ -464,6 +486,14 @@ func _build_forest() -> void:
         _label3d("ПОЕЗД НА СТАНЦИИ", transfer_train_pos + Vector3(-5, 6, 0), 0.34, Color.WHITE)
     _spawn_tb(Vector3(-16, 0, -5))
 
+func _build_escape_area() -> void:
+    forest_bunker_x = rng.randf_range(18.0, 30.0)
+    _box(world_root, Vector3(forest_bunker_x, 1.2, 0), Vector3(6, 2.4, 6), Color(0.28, 0.31, 0.3))
+    _box(world_root, Vector3(forest_bunker_x, 1.2, 3.08), Vector3(2.2, 2.2, 0.12), Color(0.035, 0.045, 0.05), false)
+    _box(world_root, Vector3(forest_bunker_x, 2.5, 0), Vector3(6.4, 0.3, 6.4), Color(0.19, 0.22, 0.21), false)
+    _label3d("УБЕЖИЩЕ", Vector3(forest_bunker_x - 2, 3.0, 3.4), 0.28, Color.WHITE)
+    _spawn_tb(Vector3(-16, 0, -5))
+
 func _spawn_tb(pos: Vector3) -> void:
     var monster := Node3D.new()
     monster.name = "TB"
@@ -529,6 +559,7 @@ func _refresh_ui() -> void:
     left_button.visible = phase == Phase.STATION or phase == Phase.FOREST
     right_button.visible = left_button.visible
     run_button.visible = phase == Phase.FOREST
+    jump_button.visible = phase != Phase.DEAD
     interact_button.visible = phase != Phase.DEAD
     interact_button.text = _context_action()
     if phase == Phase.DEAD:
@@ -576,7 +607,11 @@ func _interact() -> void:
                 status_label.text = "Найди лестницу у поезда и подойди к ней!"
         Phase.TRAIN:
             if speed_kmh <= 1.0:
-                _set_phase(Phase.STATION)
+                phase = Phase.FOREST
+                player_on_train = false
+                running = true
+                player.global_position = Vector3(3.8, 4.0, -13.0)
+                status_label.text = "СПУСКАЙСЯ С САПСАНА И БЕГИ! ТБ УЖЕ ПРЕСЛЕДУЕТ ТЕБЯ"
             else:
                 status_label.text = "Сначала останови поезд!"
         Phase.FOREST:
@@ -586,7 +621,8 @@ func _interact() -> void:
                 else:
                     status_label.text = "Беги к поезду на станции!"
             elif player.global_position.distance_to(Vector3(forest_bunker_x, 0, 0)) < 7.0:
-                _set_phase(Phase.BUNKER)
+                phase = Phase.BUNKER
+                status_label.text = "Ты внутри убежища. Найди противогаз на полке."
             else:
                 status_label.text = "Бункер впереди — беги к нему!"
         Phase.BUNKER:
@@ -601,7 +637,8 @@ func _interact() -> void:
                 mask_worn = true
                 mask_in_hand = false
             else:
-                _set_phase(Phase.FOREST)
+                phase = Phase.FOREST
+                status_label.text = "Выходи из убежища и добеги до соседнего поезда!"
         Phase.OTHER_TRAIN:
             status_label.text = "Ты спасся от ТБ!"
         Phase.DEAD:
@@ -628,7 +665,7 @@ func _stow_mask() -> void:
 
 func _go_forest() -> void:
     if phase == Phase.STATION:
-        _set_phase(Phase.FOREST)
+        status_label.text = "Сначала залезь на Сапсан. Сбежать в лес можно будет с остановленного поезда."
 
 func _jump_train() -> void:
     if phase == Phase.TRAIN and speed_kmh > 120.0:
@@ -663,7 +700,11 @@ func _next_car() -> void:
 
 func _toggle_run() -> void:
     running = not running
-    run_button.text = "ИДЁТ БЕГ" if running else "БЕГ"
+    run_button.text = "БЕГ ВКЛЮЧЁН" if running else "БЕГ"
+
+func _jump() -> void:
+    if is_instance_valid(player) and player.is_on_floor():
+        player.velocity.y = 8.0
     
 func _move_left() -> void:
     move_axis.x = -1.0
@@ -705,24 +746,30 @@ func _update_hud() -> void:
 func _input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
         if event.pressed:
-            if event.position.x < 330 and event.position.y > 470:
+            if event.position.x < get_viewport().get_visible_rect().size.x * 0.48:
                 joystick_touch = event.index
                 joystick_origin = event.position
                 dragging_joystick = true
-            elif event.position.x > 330:
+                joystick_base.position = event.position - joystick_base.size * 0.5
+                joystick_base.visible = true
+                joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5
+            else:
                 look_touch = event.index
         else:
             if event.index == joystick_touch:
                 joystick_touch = -1
                 dragging_joystick = false
                 move_axis = Vector2.ZERO
+                joystick_base.visible = false
             if event.index == look_touch:
                 look_touch = -1
     elif event is InputEventScreenDrag:
         if event.index == joystick_touch:
-            move_axis = ((event.position - joystick_origin) / 70.0).limit_length(1.0)
+            var offset := event.position - joystick_origin
+            move_axis = (offset / 58.0).limit_length(1.0)
+            var knob_offset := move_axis * 40.0
+            joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5 + knob_offset
         elif event.index == look_touch:
             look_delta += event.relative
     elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
         look_delta += event.relative
-
