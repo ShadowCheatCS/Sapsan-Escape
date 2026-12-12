@@ -80,6 +80,7 @@ func _build_parked_traffic() -> void:
 func _build_pedestrians() -> void:
  for i in range(5):
   var actor := CharacterBody3D.new()
+  actor.set_script(load("res://scripts/city_pedestrian.gd"))
   actor.name = "Pedestrian_%02d" % i
   var collider := CollisionShape3D.new()
   var capsule := CapsuleShape3D.new()
