@@ -7,7 +7,7 @@ var center := Vector3.ZERO
 
 func _ready() -> void:
     angle = randf() * TAU
-    center = position
+    center = global_position
     _build_collision()
 
 func _build_collision() -> void:
