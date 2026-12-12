@@ -718,8 +718,9 @@ func _build_house() -> void:
     _box(world_root,Vector3(0,2,-9),Vector3(18,4,0.3),wall)
     _box(world_root,Vector3(-9,2,0),Vector3(0.3,4,18),wall)
     _box(world_root,Vector3(9,2,0),Vector3(0.3,4,18),wall)
-    _box(world_root,Vector3(-5,2,9),Vector3(8,4,0.3),wall)
-    _box(world_root,Vector3(5,2,9),Vector3(8,4,0.3),wall)
+    # Leave a wide, unobstructed doorway on the south wall.
+    _box(world_root,Vector3(-5.75,2,9),Vector3(6.5,4,0.3),wall)
+    _box(world_root,Vector3(5.75,2,9),Vector3(6.5,4,0.3),wall)
     _box(world_root,Vector3(0,4,0),Vector3(18,0.3,18),Color(0.20,0.17,0.14),false)
     _box(world_root,Vector3(-5,0.65,-3),Vector3(3.2,1.3,1.6),Color(0.24,0.16,0.10))
     _box(world_root,Vector3(4.5,0.9,-5),Vector3(2.4,1.8,1.2),Color(0.28,0.20,0.13))
@@ -730,7 +731,7 @@ func _build_house() -> void:
         house_loot_positions.append(spots[i])
         house_loot_taken.append(false)
         _label3d(labels[i]+" • ОБЫСКАТЬ",spots[i]+Vector3(-1.5,1.8,0),0.22,Color(1,0.83,0.45))
-    _label3d("ВЫХОД",Vector3(-1,2.6,8),0.3,Color.WHITE)
+    _label3d("ВЫХОД • НАЖМИ ВЗАИМОДЕЙСТВИЕ",Vector3(-3.2,2.6,7.2),0.24,Color.WHITE)
 
 func _near_house_door() -> bool:
     active_door = _nearest_door()
@@ -1381,7 +1382,7 @@ func _interact() -> void:
                     status_label.text = "ЧУЖОЙ ДОМ • ОБЫЩИ КОМНАТЫ И ВЫХОДИ"
             else: status_label.text = "ИССЛЕДУЙ ГОРОД • ИЩИ ДОМА И ОРУЖЕЙНЫЙ МАГАЗИН"
         Phase.HOUSE:
-            if player.global_position.distance_to(Vector3(0,0,8.0)) < 5.0:
+            if player.global_position.distance_to(Vector3(0,0,6.5)) < 7.5:
                 _set_phase(Phase.TOWN)
                 player.global_position = return_position
                 player.velocity = Vector3.ZERO
