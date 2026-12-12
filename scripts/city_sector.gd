@@ -89,10 +89,33 @@ func _build_roads() -> void:
    mark.position = Vector3(p, 0.105, 0) if axis == 0 else Vector3(0, 0.11, p)
    mark.material_override = line_mat
    add_child(mark)
- # Raised pavements and curbs on both sides of the main avenues.
+ # Continuous sidewalks, curb strips and pedestrian crossings.
  for side in [-1.0, 1.0]:
   _add_road_strip(Vector3(side * 12.0, 0.12, 0), Vector3(5.5, 0.24, SIZE))
   _add_road_strip(Vector3(0, 0.12, side * 12.0), Vector3(SIZE, 0.24, 5.5))
+ var curb_mat := _material(Color(0.54, 0.55, 0.51))
+ for side in [-1.0, 1.0]:
+  _add_road_strip(Vector3(side * 15.0, 0.20, 0), Vector3(0.32, 0.32, SIZE))
+  _add_road_strip(Vector3(0, 0.20, side * 15.0), Vector3(SIZE, 0.32, 0.32))
+ # Zebra crossings at all four approaches to each intersection.
+ var cross_mat := _material(Color(0.88, 0.88, 0.82))
+ for side in [-1.0, 1.0]:
+  for n in range(6):
+   var offset := -5.0 + float(n) * 2.0
+   var a := MeshInstance3D.new()
+   var am := BoxMesh.new()
+   am.size = Vector3(0.95, 0.035, 5.0)
+   a.mesh = am
+   a.position = Vector3(offset, 0.115, side * 8.7)
+   a.material_override = cross_mat
+   add_child(a)
+   var b := MeshInstance3D.new()
+   var bm := BoxMesh.new()
+   bm.size = Vector3(5.0, 0.035, 0.95)
+   b.mesh = bm
+   b.position = Vector3(side * 8.7, 0.12, offset)
+   b.material_override = cross_mat
+   add_child(b)
 
 func _instance_model(path: String, parent: Node3D, at: Vector3, scale_value: Vector3 = Vector3.ONE, rotation_y: float = 0.0) -> Node3D:
  var packed := load(path) as PackedScene
@@ -124,7 +147,7 @@ func _build_blocks() -> void:
  for bx in [-1.0, 1.0]:
   for bz in [-1.0, 1.0]:
    var center := Vector3(bx * 68.0, 0, bz * 68.0)
-   var count := rng.randi_range(1, 3)
+   var count := rng.randi_range(3, 5)
    for n in range(count):
     var asset: String = BUILDINGS[rng.randi_range(0, BUILDINGS.size() - 1)]
     var p := center + Vector3(rng.randf_range(-22, 22), 0, rng.randf_range(-22, 22))
@@ -132,14 +155,14 @@ func _build_blocks() -> void:
     var model_scale := rng.randf_range(7.0, 10.5) if tall else rng.randf_range(8.0, 12.0)
     _instance_model(asset, self, p, Vector3.ONE * model_scale, rng.randf_range(0, TAU))
     _add_building_collision(p, tall, model_scale * 1.55)
-   for n in range(2):
+   for n in range(4):
     var tree_path: String = TREES[rng.randi_range(0, TREES.size() - 1)]
     var p := center + Vector3(rng.randf_range(-32, 32), 0, rng.randf_range(-32, 32))
     var tree_scale := rng.randf_range(5.0, 8.0)
     _instance_model(tree_path, self, p, Vector3.ONE * tree_scale, rng.randf_range(0, TAU))
 
 func _build_parked_traffic() -> void:
- for i in range(2):
+ for i in range(6):
   var asset: String = CARS[rng.randi_range(0, CARS.size() - 1)]
   var packed := load(asset) as PackedScene
   if packed == null:
@@ -162,7 +185,7 @@ func _build_street_props() -> void:
   _instance_model(STREET_PROPS[1], self, Vector3(side * 112.0, 0.0, side * 112.0), Vector3.ONE * 2.6, PI * 0.25)
 
 func _build_pedestrians() -> void:
- for i in range(3):
+ for i in range(8):
   var actor := CharacterBody3D.new()
   actor.set_script(load("res://scripts/city_pedestrian.gd"))
   actor.name = "Pedestrian_%02d" % i
