@@ -257,12 +257,12 @@ func _make_player() -> void:
 
     camera = Camera3D.new()
     camera.name = "ThirdPersonCamera"
-    camera.position = Vector3(0, 2.45, 6.6)
-    camera.rotation.x = 0.18
+    camera.position = Vector3(0, 2.15, 5.35)
+    camera.rotation.x = 0.16
     camera.current = true
-    camera.fov = 72.0
+    camera.fov = 68.0
     camera.near = 0.08
-    camera.far = 460.0
+    camera.far = 900.0
     player.add_child(camera)
     add_child(player)
 
@@ -306,7 +306,7 @@ func _make_ui() -> void:
     ui.add_child(speed_slider)
     joystick_base = Panel.new()
     joystick_base.position = Vector2(58, 500)
-    joystick_base.size = Vector2(148, 148)
+    joystick_base.size = Vector2(156, 156)
     joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
     joystick_base.add_theme_stylebox_override("panel", _joystick_style(Color(0.08, 0.13, 0.18, 0.42), Color(0.65, 0.78, 0.86, 0.72)))
     ui.add_child(joystick_base)
@@ -316,7 +316,7 @@ func _make_ui() -> void:
     joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
     joystick_knob.add_theme_stylebox_override("panel", _joystick_style(Color(0.35, 0.58, 0.72, 0.88), Color(0.82, 0.92, 1.0, 0.95)))
     joystick_base.add_child(joystick_knob)
-    joystick_base.visible = false
+    joystick_base.visible = true
     run_button = _add_button("БЕГ", Vector2(24, 440), Vector2(100, 46), _toggle_run)
     jump_button = _add_button("ПРЫЖОК", Vector2(820, 600), Vector2(140, 80), _jump)
     run_button.position = Vector2(850, 520)
@@ -330,6 +330,61 @@ func _make_ui() -> void:
     forest_button = _add_button("УБЕЖАТЬ В ЛЕС", Vector2(970, 220), Vector2(280, 58), _go_forest)
     transfer_button = _add_button("ПРЫГНУТЬ НА ДРУГОЙ ПОЕЗД", Vector2(970, 150), Vector2(280, 58), _jump_train)
     _refresh_ui()
+    ui.resized.connect(_layout_mobile_ui)
+    _layout_mobile_ui()
+
+func _layout_mobile_ui() -> void:
+    if not is_instance_valid(ui):
+        return
+    var view_size := ui.get_rect().size
+    if view_size.x <= 0.0 or view_size.y <= 0.0:
+        return
+    var sx := view_size.x / 1280.0
+    var sy := view_size.y / 720.0
+    var scale_factor := clampf(minf(sx, sy), 0.72, 1.35)
+    status_label.position = Vector2(22, 16) * scale_factor
+    status_label.add_theme_font_size_override("font_size", int(19 * scale_factor))
+    lobby_title.position = Vector2(view_size.x * 0.5 - 290 * scale_factor, 58 * scale_factor)
+    lobby_title.size = Vector2(580, 70) * scale_factor
+    lobby_title.add_theme_font_size_override("font_size", int(36 * scale_factor))
+    var center_x := (view_size.x - 320 * scale_factor) * 0.5
+    lobby_start.position = Vector2(center_x, 190 * scale_factor)
+    lobby_train.position = Vector2(center_x, 270 * scale_factor)
+    lobby_map.position = Vector2(center_x, 340 * scale_factor)
+    lobby_settings.position = Vector2(center_x, 410 * scale_factor)
+    lobby_resolution.position = Vector2(center_x, 280 * scale_factor)
+    lobby_graphics.position = Vector2(center_x, 350 * scale_factor)
+    lobby_render_distance.position = Vector2(center_x, 420 * scale_factor)
+    lobby_back.position = Vector2(center_x, 490 * scale_factor)
+    for b in [lobby_start, lobby_train, lobby_map, lobby_settings, lobby_resolution, lobby_graphics, lobby_render_distance, lobby_back]:
+        b.size = Vector2(320, 54) * scale_factor
+    joystick_base.position = Vector2(42 * scale_factor, view_size.y - 190 * scale_factor)
+    joystick_base.size = Vector2(150, 150) * scale_factor
+    joystick_knob.size = Vector2(62, 62) * scale_factor
+    if not dragging_joystick:
+        joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5
+    run_button.position = Vector2(view_size.x - 360 * scale_factor, view_size.y - 184 * scale_factor)
+    run_button.size = Vector2(112, 48) * scale_factor
+    jump_button.position = Vector2(view_size.x - 252 * scale_factor, view_size.y - 104 * scale_factor)
+    jump_button.size = Vector2(112, 70) * scale_factor
+    interact_button.position = Vector2(view_size.x - 132 * scale_factor, view_size.y - 110 * scale_factor)
+    interact_button.size = Vector2(120, 76) * scale_factor
+    for b in [panto_button, rope_button, car_button, forest_button, transfer_button]:
+        b.size = Vector2(250, 48) * scale_factor
+        b.position.x = view_size.x - 270 * scale_factor
+    panto_button.position.y = view_size.y - 300 * scale_factor
+    rope_button.position.y = view_size.y - 246 * scale_factor
+    car_button.position.y = view_size.y - 192 * scale_factor
+    forest_button.position.y = view_size.y - 138 * scale_factor
+    transfer_button.position.y = view_size.y - 354 * scale_factor
+    speed_slider.position = Vector2(view_size.x * 0.34, 18 * scale_factor)
+    speed_slider.size = Vector2(view_size.x * 0.32, 34 * scale_factor)
+
+func _touch_over_button(point: Vector2) -> bool:
+    for control in [run_button, jump_button, interact_button, panto_button, rope_button, car_button, forest_button, transfer_button, speed_slider]:
+        if is_instance_valid(control) and control.visible and control.get_global_rect().has_point(point):
+            return true
+    return false
 
 func _add_button(text_value: String, pos: Vector2, dimensions: Vector2, callback: Callable) -> Button:
     var b := Button.new()
@@ -1517,28 +1572,28 @@ func _input(event: InputEvent) -> void:
         return
     if event is InputEventScreenTouch:
         if event.pressed:
-            if event.position.x < get_viewport().get_visible_rect().size.x * 0.48:
+            var viewport_size := get_viewport().get_visible_rect().size
+            if event.position.x < viewport_size.x * 0.42 and event.position.y > viewport_size.y * 0.48 and not _touch_over_button(event.position):
                 joystick_touch = event.index
-                joystick_origin = event.position
+                joystick_origin = joystick_base.get_global_rect().get_center()
                 dragging_joystick = true
-                joystick_base.position = event.position - joystick_base.size * 0.5
                 joystick_base.visible = true
                 joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5
-            else:
+            elif event.position.x >= viewport_size.x * 0.42 and not _touch_over_button(event.position):
                 look_touch = event.index
         else:
             if event.index == joystick_touch:
                 joystick_touch = -1
                 dragging_joystick = false
                 move_axis = Vector2.ZERO
-                joystick_base.visible = false
+                joystick_base.visible = true
             if event.index == look_touch:
                 look_touch = -1
     elif event is InputEventScreenDrag:
         if event.index == joystick_touch:
             var offset: Vector2 = event.position - joystick_origin
-            move_axis = (offset / 58.0).limit_length(1.0)
-            var knob_offset := move_axis * 40.0
+            move_axis = (offset / 62.0).limit_length(1.0)
+            var knob_offset := move_axis * 43.0
             joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5 + knob_offset
         elif event.index == look_touch:
             look_delta += event.relative
