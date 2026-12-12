@@ -4,9 +4,9 @@ extends Node3D
 const WORLD_SIZE := 5000.0
 const SECTOR_SIZE := 250.0
 const GRID_SIZE := 20
-const LOAD_RADIUS := 2
-const UNLOAD_RADIUS := 3
-const MAX_SECTORS_PER_FRAME := 2
+const LOAD_RADIUS := 1
+const UNLOAD_RADIUS := 2
+const MAX_SECTORS_PER_FRAME := 1
 
 @export var player_path: NodePath = NodePath("../Player")
 @export var sector_scene: PackedScene
