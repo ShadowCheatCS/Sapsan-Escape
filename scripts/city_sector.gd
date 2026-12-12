@@ -13,6 +13,7 @@ const BUILDINGS := [
 const ROADS := ["res://assets/roads/road-straight.glb","res://assets/roads/road-intersection.glb","res://assets/roads/road-crossroad.glb"]
 const CARS := ["res://assets/cars/sedan.glb","res://assets/cars/hatchback-sports.glb","res://assets/cars/suv.glb","res://assets/cars/taxi.glb","res://assets/cars/van.glb"]
 const TREES := ["res://assets/city/suburban-tree-large.glb","res://assets/city/suburban-tree-small.glb"]
+const STREET_PROPS := ["res://assets/roads/traffic-light.glb","res://assets/roads/electricity-pole.glb"]
 const PEOPLE := ["res://assets/people/character-a.glb","res://assets/people/character-c.glb","res://assets/people/character-e.glb","res://assets/people/character-g.glb","res://assets/people/character-i.glb","res://assets/people/character-k.glb","res://assets/people/character-m.glb","res://assets/people/character-o.glb"]
 const SIZE := 250.0
 var rng := RandomNumberGenerator.new()
@@ -26,6 +27,7 @@ func _ready() -> void:
  _build_roads()
  _build_blocks()
  _build_parked_traffic()
+ _build_street_props()
  _build_pedestrians()
 
 func _make_ground_collision() -> void:
@@ -100,6 +102,14 @@ func _build_parked_traffic() -> void:
    car.add_child(visual)
    visual.scale = Vector3.ONE * 3.0
   add_child(car)
+
+func _build_street_props() -> void:
+ # Licensed traffic signals and utility poles make intersections readable.
+ for side in [-1.0, 1.0]:
+  var light := STREET_PROPS[0]
+  _instance_model(light, self, Vector3(side * 18.0, 0.0, side * 18.0), Vector3.ONE * 2.4, PI * 0.25)
+  var pole := STREET_PROPS[1]
+  _instance_model(pole, self, Vector3(side * 112.0, 0.0, side * 112.0), Vector3.ONE * 2.6, PI * 0.25)
 
 func _build_pedestrians() -> void:
  for i in range(3):
