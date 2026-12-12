@@ -39,7 +39,7 @@ var camera: Camera3D
 var move_axis := Vector2.ZERO
 var look_delta := Vector2.ZERO
 var yaw := 0.0
-var pitch := -0.08
+var pitch := 0.16
 var speed_kmh := 80.0
 var target_speed_kmh := 80.0
 var door_open := false
@@ -257,8 +257,8 @@ func _make_player() -> void:
 
     camera = Camera3D.new()
     camera.name = "ThirdPersonCamera"
-    camera.position = Vector3(0, 2.35, 6.0)
-    camera.rotation.x = 0.16
+    camera.position = Vector3(0, 2.45, 6.6)
+    camera.rotation.x = 0.18
     camera.current = true
     camera.fov = 72.0
     camera.near = 0.08
@@ -384,7 +384,7 @@ func _build_phase() -> void:
     _add_lighting()
     player.velocity = Vector3.ZERO
     yaw = 0.0
-    pitch = -0.08
+    pitch = 0.16
     player.rotation = Vector3.ZERO
     camera.rotation.x = pitch
     match phase:
@@ -400,7 +400,7 @@ func _build_phase() -> void:
         Phase.TOWN:
             _build_town()
             player.global_position = Vector3(16.0, 0.02, 32.0)
-            yaw = PI
+            yaw = 0.0
             player.rotation.y = yaw
             camera.rotation.x = pitch
         Phase.HOUSE:
@@ -854,7 +854,7 @@ func _lobby_cycle_render_distance() -> void:
     _refresh_ui()
 
 func _apply_render_distance() -> void:
-    var distances := [60.0, 120.0, 220.0]
+    var distances := [300.0, 600.0, 900.0]
     if is_instance_valid(camera): camera.far = distances[render_distance_mode]
     for node in world_root.get_children():
         if node is MeshInstance3D:
