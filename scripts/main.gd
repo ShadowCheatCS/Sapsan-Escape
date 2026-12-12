@@ -242,27 +242,25 @@ func _make_player() -> void:
     collider.shape = capsule
     collider.position.y = 0.88
     player.add_child(collider)
+
+    # Real CC0 humanoid model downloaded by the Android build workflow.
+    var character_scene := load("res://assets/people/character-a.glb") as PackedScene
+    if character_scene != null:
+        var character := character_scene.instantiate() as Node3D
+        if character != null:
+            character.name = "PlayerCharacter"
+            character.scale = Vector3.ONE * 1.35
+            player.add_child(character)
+
     camera = Camera3D.new()
-    camera.position = Vector3(0, 1.58, 0)
+    camera.name = "ThirdPersonCamera"
+    camera.position = Vector3(0, 2.15, 5.4)
+    camera.rotation.x = -0.16
     camera.current = true
-    camera.fov = 74.0
+    camera.fov = 72.0
     camera.near = 0.08
-    camera.far = 220.0
+    camera.far = 460.0
     player.add_child(camera)
-    var arm_l := MeshInstance3D.new()
-    var arm_mesh_l := BoxMesh.new()
-    arm_mesh_l.size = Vector3(0.18, 0.48, 0.2)
-    arm_l.mesh = arm_mesh_l
-    arm_l.position = Vector3(-0.34, -0.42, -0.55)
-    arm_l.material_override = _mat(Color(0.16, 0.24, 0.34))
-    camera.add_child(arm_l)
-    var arm_r := MeshInstance3D.new()
-    var arm_mesh_r := BoxMesh.new()
-    arm_mesh_r.size = Vector3(0.18, 0.48, 0.2)
-    arm_r.mesh = arm_mesh_r
-    arm_r.position = Vector3(0.34, -0.42, -0.55)
-    arm_r.material_override = _mat(Color(0.16, 0.24, 0.34))
-    camera.add_child(arm_r)
     add_child(player)
 
 func _make_ui() -> void:
