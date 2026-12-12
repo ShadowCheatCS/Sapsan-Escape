@@ -537,58 +537,13 @@ func _build_lobby_world() -> void:
     _label3d("САПСАН • ПОБЕГ ОТ ТБ", Vector3(-8, 3.2, -7.5), 0.7, Color(0.8, 0.92, 1))
 
 func _build_town() -> void:
+    # The legacy primitive-built town is retired. The OpenWorld node streams
+    # licensed GLB city sectors around the player while Phase.TOWN is active.
     guards.clear()
     door_pivots.clear()
     active_door = null
     building_serial = 0
-    _floor(Color(0.20, 0.29, 0.16), Vector3(300, 0.5, 300))
-    for road_x in [-120.0, -60.0, 0.0, 60.0, 120.0]:
-        _box(world_root, Vector3(road_x, 0.025, 0), Vector3(13.0, 0.07, 296.0), Color(0.045, 0.052, 0.058), false)
-        for z in range(-140, 141, 12):
-            _box(world_root, Vector3(road_x, 0.065, float(z)), Vector3(0.16, 0.018, 3.8), Color(0.82, 0.78, 0.65), false)
-    for road_z in [-120.0, -60.0, 0.0, 60.0, 120.0]:
-        _box(world_root, Vector3(0, 0.03, road_z), Vector3(296.0, 0.07, 13.0), Color(0.045, 0.052, 0.058), false)
-    var stone := [Color(0.62,0.57,0.48),Color(0.49,0.53,0.55),Color(0.69,0.64,0.54),Color(0.55,0.48,0.40)]
-    var timber := [Color(0.39,0.25,0.16),Color(0.48,0.32,0.20),Color(0.31,0.25,0.19)]
-    for bx in range(-2,3):
-        for bz in range(-2,3):
-            var cx := float(bx)*60.0
-            var cz := float(bz)*60.0
-            var district := "КАМЕННЫЙ ЦЕНТР"
-            if bx >= 1 and bz >= 0: district = "ДЕРЕВЯННЫЙ КВАРТАЛ"
-            elif bx <= -1 and bz >= 1: district = "ПРОМЗОНА"
-            elif bx == 0 and bz <= -1: district = "РЫНОК"
-            elif bx >= 1 and bz <= -1: district = "ПАРК"
-            _label3d(district,Vector3(cx-17,0.4,cz-23),0.22,Color(0.91,0.84,0.65))
-            if district == "ПАРК":
-                for t in range(7): _tree(Vector3(cx+rng.randf_range(-20,20),0,cz+rng.randf_range(-20,20)),rng.randf_range(0.9,1.5))
-                _box(world_root,Vector3(cx,0.08,cz),Vector3(5,0.12,42),Color(0.56,0.52,0.43),false)
-                continue
-            for hx in range(2):
-                for hz in range(2):
-                    var px := cx + (-15.0 if hx == 0 else 15.0)
-                    var pz := cz + (-15.0 if hz == 0 else 15.0)
-                    # Keep the apartment entrance and its approach clear.
-                    if Vector2(px - 17.0, pz - 31.0).length() < 22.0:
-                        continue
-                    var idx: int = abs(bx*7+bz*3+hx*2+hz)
-                    var wood: bool = (district == "ДЕРЕВЯННЫЙ КВАРТАЛ") or (idx % 4 == 0)
-                    var color: Color = timber[idx % timber.size()] if wood else stone[idx % stone.size()]
-                    _build_district_building(Vector3(px,0,pz),color,wood,idx)
-    _build_apartment_block()
-    _build_city_shop(Vector3(7,0,18))
-    _build_station_area()
-    for i in range(38):
-        var z := -138.0+float(i)*7.4
-        for side in [-1,1]:
-            var x := float(side)*8.5
-            _cylinder(world_root,Vector3(x,2.45,z),0.09,4.9,Color(0.12,0.14,0.16))
-            _box(world_root,Vector3(x,4.95,z),Vector3(0.8,0.18,0.36),Color(0.94,0.78,0.48),false)
-    for i in range(24):
-        _tree(Vector3(-140.0+float(i)*12.0,0,-140.0),rng.randf_range(0.8,1.35))
-        _tree(Vector3(-140.0+float(i)*12.0,0,140.0),rng.randf_range(0.8,1.35))
-    _label3d("ГОРОД • 300 × 300 М • ИССЛЕДУЙ РАЙОНЫ",Vector3(-28,4,52),0.34,Color.WHITE)
-    _decorate_town()
+    _label3d("ОТКРЫТЫЙ ГОРОД • 5 × 5 КМ", Vector3(-20, 2.4, -18), 0.42, Color(0.94, 0.97, 1.0))
 
 func _build_district_building(center: Vector3, wall_color: Color, wooden: bool, index: int) -> void:
     var x := center.x
