@@ -27,6 +27,13 @@ func _process(_delta: float) -> void:
         _resolve_player()
     if not is_instance_valid(player):
         return
+    var main_phase = get_parent().get("phase")
+    if main_phase != 2:
+        for key in sectors.keys():
+            sectors[key].queue_free()
+        sectors.clear()
+        pending.clear()
+        return
 
     var center := _sector_for(player.global_position)
     for z in range(maxi(0, center.y - LOAD_RADIUS), mini(GRID_SIZE, center.y + LOAD_RADIUS + 1)):
