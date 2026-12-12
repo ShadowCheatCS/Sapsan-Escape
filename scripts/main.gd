@@ -232,6 +232,38 @@ func _make_world_root() -> void:
     world_root.name = "GeneratedWorld"
     add_child(world_root)
 
+    # A consistent outdoor lighting rig shared by every streamed city sector.
+    var world_env := WorldEnvironment.new()
+    var environment := Environment.new()
+    environment.background_mode = Environment.BG_SKY
+    var sky := Sky.new()
+    var sky_material := ProceduralSkyMaterial.new()
+    sky_material.sky_top_color = Color(0.12, 0.27, 0.46)
+    sky_material.sky_horizon_color = Color(0.62, 0.72, 0.78)
+    sky_material.ground_bottom_color = Color(0.10, 0.12, 0.11)
+    sky_material.ground_horizon_color = Color(0.48, 0.54, 0.53)
+    sky.sky_material = sky_material
+    environment.sky = sky
+    environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+    environment.ambient_light_energy = 0.62
+    environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    environment.fog_enabled = true
+    environment.fog_light_color = Color(0.58, 0.67, 0.72)
+    environment.fog_density = 0.0018
+    environment.volumetric_fog_enabled = false
+    world_env.environment = environment
+    world_root.add_child(world_env)
+
+    var sun := DirectionalLight3D.new()
+    sun.name = "Sun"
+    sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+    sun.light_color = Color(1.0, 0.91, 0.78)
+    sun.light_energy = 1.15
+    sun.shadow_enabled = true
+    sun.directional_shadow_max_distance = 110.0
+    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+    world_root.add_child(sun)
+
 func _make_player() -> void:
     player = CharacterBody3D.new()
     player.name = "Player"
