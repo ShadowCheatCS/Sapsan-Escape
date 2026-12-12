@@ -70,27 +70,39 @@ func _build_blocks() -> void:
  for bx in [-1.0, 1.0]:
   for bz in [-1.0, 1.0]:
    var center := Vector3(bx * 68.0, 0, bz * 68.0)
-   var count := rng.randi_range(2, 4)
+   var count := rng.randi_range(1, 3)
    for n in range(count):
     var asset := BUILDINGS[rng.randi_range(0, BUILDINGS.size() - 1)]
     var p := center + Vector3(rng.randf_range(-22, 22), 0, rng.randf_range(-22, 22))
     var tall := asset.contains("skyscraper")
     var model_scale := rng.randf_range(7.0, 10.5) if tall else rng.randf_range(8.0, 12.0)
     _instance_model(asset, self, p, Vector3.ONE * model_scale, rng.randf_range(0, TAU))
-   for n in range(3):
+   for n in range(2):
     var tree_path := TREES[rng.randi_range(0, TREES.size() - 1)]
     var p := center + Vector3(rng.randf_range(-32, 32), 0, rng.randf_range(-32, 32))
     _instance_model(tree_path, self, p, Vector3.ONE * rng.randf_range(5.0, 8.0), rng.randf_range(0, TAU))
 
 func _build_parked_traffic() -> void:
- for i in range(8):
+ # Two moving traffic vehicles per sector; models are CC0 GLB assets.
+ for i in range(2):
   var asset := CARS[rng.randi_range(0, CARS.size() - 1)]
-  var side := -1.0 if i % 2 == 0 else 1.0
-  var z := -105.0 + float(i) * 29.0
-  _instance_model(asset, self, Vector3(side * rng.randf_range(12.0, 18.0), 0, z), Vector3.ONE * 3.0, PI if side > 0 else 0.0)
+  var packed := load(asset) as PackedScene
+  if packed == null:
+   continue
+  var car := CharacterBody3D.new()
+  car.name = "TrafficCar_%02d" % i
+  car.set_script(load("res://scripts/city_traffic.gd"))
+  car.position = Vector3(0, 0.1, 0)
+  car.speed = rng.randf_range(5.5, 9.0)
+  car.lane_radius = 72.0 + float(i) * 22.0
+  var visual := packed.instantiate() as Node3D
+  if visual != null:
+   car.add_child(visual)
+   visual.scale = Vector3.ONE * 3.0
+  add_child(car)
 
 func _build_pedestrians() -> void:
- for i in range(5):
+ for i in range(3):
   var actor := CharacterBody3D.new()
   actor.set_script(load("res://scripts/city_pedestrian.gd"))
   actor.name = "Pedestrian_%02d" % i
