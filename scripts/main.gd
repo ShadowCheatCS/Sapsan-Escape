@@ -570,6 +570,9 @@ func _build_town() -> void:
                 for hz in range(2):
                     var px := cx + (-15.0 if hx == 0 else 15.0)
                     var pz := cz + (-15.0 if hz == 0 else 15.0)
+                    # Keep the apartment entrance and its approach clear.
+                    if Vector2(px - 17.0, pz - 31.0).length() < 22.0:
+                        continue
                     var idx: int = abs(bx*7+bz*3+hx*2+hz)
                     var wood: bool = (district == "ДЕРЕВЯННЫЙ КВАРТАЛ") or (idx % 4 == 0)
                     var color: Color = timber[idx % timber.size()] if wood else stone[idx % stone.size()]
