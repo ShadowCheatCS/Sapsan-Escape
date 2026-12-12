@@ -52,3 +52,10 @@ func _pick_destination() -> void:
         return
     destination_timer = rng.randf_range(4.0, 10.0)
     agent.target_position = global_position + Vector3(rng.randf_range(-18, 18), 0, rng.randf_range(-18, 18))
+
+## Runtime hooks used by PedestrianSpawner.
+func set_player_target(target: Node3D) -> void:
+    player = target
+
+func set_navigation_agent(target: NavigationAgent3D) -> void:
+    agent = target
