@@ -58,13 +58,13 @@ func _instance_model(path: String, parent: Node3D, at: Vector3, scale_value: Vec
 func _build_roads() -> void:
  # Main avenues form a connected cross at every streamed 250 m sector.
  for i in range(10):
-  var offset := -112.5 + float(i) * 25.0
+  var offset: float = -112.5 + float(i) * 25.0
   _instance_model(ROADS[0], self, Vector3(offset, 0, 0), Vector3(2.5, 1, 2.5), 0.0)
   _instance_model(ROADS[0], self, Vector3(0, 0, offset), Vector3(2.5, 1, 2.5), PI * 0.5)
  _instance_model(ROADS[2], self, Vector3.ZERO, Vector3(2.5, 1, 2.5))
  for side in [-1.0, 1.0]:
   for i in range(4):
-   var offset := side * (35.0 + float(i) * 48.0)
+   var offset: float = float(side) * (35.0 + float(i) * 48.0)
    _instance_model(ROADS[1], self, Vector3(offset, 0, 0), Vector3(2.5, 1, 2.5), PI * 0.5)
    _instance_model(ROADS[1], self, Vector3(0, 0, offset), Vector3(2.5, 1, 2.5))
 
@@ -74,20 +74,20 @@ func _build_blocks() -> void:
    var center := Vector3(bx * 68.0, 0, bz * 68.0)
    var count := rng.randi_range(1, 3)
    for n in range(count):
-    var asset := BUILDINGS[rng.randi_range(0, BUILDINGS.size() - 1)]
+    var asset: String = BUILDINGS[rng.randi_range(0, BUILDINGS.size() - 1)]
     var p := center + Vector3(rng.randf_range(-22, 22), 0, rng.randf_range(-22, 22))
-    var tall := asset.contains("skyscraper")
+    var tall: bool = asset.contains("skyscraper")
     var model_scale := rng.randf_range(7.0, 10.5) if tall else rng.randf_range(8.0, 12.0)
     _instance_model(asset, self, p, Vector3.ONE * model_scale, rng.randf_range(0, TAU))
    for n in range(2):
-    var tree_path := TREES[rng.randi_range(0, TREES.size() - 1)]
+    var tree_path: String = TREES[rng.randi_range(0, TREES.size() - 1)]
     var p := center + Vector3(rng.randf_range(-32, 32), 0, rng.randf_range(-32, 32))
     _instance_model(tree_path, self, p, Vector3.ONE * rng.randf_range(5.0, 8.0), rng.randf_range(0, TAU))
 
 func _build_parked_traffic() -> void:
  # Two moving traffic vehicles per sector; models are CC0 GLB assets.
  for i in range(2):
-  var asset := CARS[rng.randi_range(0, CARS.size() - 1)]
+  var asset: String = CARS[rng.randi_range(0, CARS.size() - 1)]
   var packed := load(asset) as PackedScene
   if packed == null:
    continue
