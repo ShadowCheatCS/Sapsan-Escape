@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
         if is_instance_valid(door):
             var open_now: bool = door.get_meta("open", false)
             door.rotation.y = move_toward(door.rotation.y, 1.42 if open_now else 0.0, delta * 3.2)
-    if phase == Phase.TOWN:
+    if phase == Phase.TOWN or phase == Phase.HOUSE or phase == Phase.STATION:
         _refresh_context_button()
     if phase == Phase.TRAIN:
         target_speed_kmh = clampf(target_speed_kmh, 0.0, train_top_speeds[selected_train])
@@ -1299,14 +1299,14 @@ func _can_interact() -> bool:
         if player.global_position.distance_to(Vector3(7, 0, 18)) < 9.0: return true
         return _near_house_door()
     if phase == Phase.HOUSE:
-        if player.global_position.distance_to(Vector3(0, 0, 8.0)) < 5.0: return true
+        if player.global_position.distance_to(Vector3(0, 0, 8.7)) < 2.8: return true
         for i in range(house_loot_positions.size()):
-            if not house_loot_taken[i] and player.global_position.distance_to(house_loot_positions[i]) < 4.2: return true
+            if not house_loot_taken[i] and player.global_position.distance_to(house_loot_positions[i]) < 3.4: return true
         return false
     if phase == Phase.APARTMENT:
         return player.global_position.distance_to(Vector3(17.0, 0, 36.0)) < 3.5
     if phase == Phase.STATION:
-        return is_instance_valid(train_root) and player.global_position.distance_to(Vector3(3.25, 0, -2.0)) < 10.0
+        return is_instance_valid(train_root) and player.global_position.distance_to(Vector3(0, 0, -2.0)) < 13.0
     return false
 
 func _refresh_context_button() -> void:
@@ -1327,11 +1327,11 @@ func _context_action() -> String:
                 return "ОТКРЫТЬ ДВЕРЬ" if active_door.get_meta("kind", "") == "apartment" else "ВОЙТИ В ДОМ"
             return "ОТКРЫТЬ ДВЕРЬ"
         Phase.HOUSE:
-            if player.global_position.distance_to(Vector3(0, 0, 8.0)) < 3.5: return "ВЫЙТИ НА УЛИЦУ"
             for i in range(house_loot_positions.size()):
-                if not house_loot_taken[i] and player.global_position.distance_to(house_loot_positions[i]) < 2.6: return "ОБЫСКАТЬ: %s" % ["ШКАФ","КОМОД","СЕЙФ"][i]
-            return "ОБЫСКАТЬ ДОМ"
-        Phase.STATION: return "ЗАЛЕЗТЬ НА САПСАН"
+                if not house_loot_taken[i] and player.global_position.distance_to(house_loot_positions[i]) < 3.4: return "ОБЫСКАТЬ: %s" % ["ШКАФ","КОМОД","СЕЙФ"][i]
+            if player.global_position.distance_to(Vector3(0, 0, 8.7)) < 2.8: return "ВЫЙТИ НА УЛИЦУ"
+            return "ПОДОЙДИ К ШКАФУ ИЛИ К ВЫХОДУ"
+        Phase.STATION: return "ЗАПРЫГНУТЬ НА ПОЕЗД И ПОЕХАТЬ"
         Phase.TRAIN: return "СЛЕЗТЬ С ПОЕЗДА"
         Phase.FOREST:
             if mask_worn:
@@ -1382,25 +1382,29 @@ func _interact() -> void:
                     status_label.text = "ЧУЖОЙ ДОМ • ОБЫЩИ КОМНАТЫ И ВЫХОДИ"
             else: status_label.text = "ИССЛЕДУЙ ГОРОД • ИЩИ ДОМА И ОРУЖЕЙНЫЙ МАГАЗИН"
         Phase.HOUSE:
-            if player.global_position.distance_to(Vector3(0,0,6.5)) < 7.5:
-                _set_phase(Phase.TOWN)
-                player.global_position = return_position
-                player.velocity = Vector3.ZERO
-                status_label.text = "ТЫ ВЕРНУЛСЯ НА УЛИЦУ"
-            else:
-                for i in range(house_loot_positions.size()):
-                    if not house_loot_taken[i] and player.global_position.distance_to(house_loot_positions[i]) < 2.6:
-                        house_loot_taken[i] = true
-                        var amount := rng.randi_range(35,180) if i < 2 else rng.randi_range(120,350)
-                        cash_rubles += amount
-                        status_label.text = "НАЙДЕНО %d ₽ • ВСЕГО %d ₽" % [amount,cash_rubles]
-                        break
+            var searched := false
+            for i in range(house_loot_positions.size()):
+                if not house_loot_taken[i] and player.global_position.distance_to(house_loot_positions[i]) < 3.4:
+                    house_loot_taken[i] = true
+                    var amount := rng.randi_range(35,180) if i < 2 else rng.randi_range(120,350)
+                    cash_rubles += amount
+                    status_label.text = "НАЙДЕНО %d ₽ • ВСЕГО %d ₽" % [amount,cash_rubles]
+                    searched = true
+                    break
+            if not searched:
+                if player.global_position.distance_to(Vector3(0,0,8.7)) < 2.8:
+                    _set_phase(Phase.TOWN)
+                    player.global_position = return_position
+                    player.velocity = Vector3.ZERO
+                    status_label.text = "ТЫ ВЕРНУЛСЯ НА УЛИЦУ"
+                else:
+                    status_label.text = "ПОДОЙДИ К СЕЙФУ, ШКАФУ ИЛИ К ВЫХОДУ"
         Phase.STATION:
-            if player.global_position.distance_to(Vector3(3.25, 0, -2.0)) < 9.0:
+            if is_instance_valid(train_root) and player.global_position.distance_to(Vector3(0, 0, -2.0)) < 13.0:
                 current_car = 1
                 _board_train()
             else:
-                status_label.text = "Найди лестницу у поезда и подойди к ней!"
+                status_label.text = "ПОДОЙДИ К ПОЕЗДУ И НАЖМИ «ЗАПРЫГНУТЬ»"
         Phase.TRAIN:
             if speed_kmh <= 1.0:
                 running = true
