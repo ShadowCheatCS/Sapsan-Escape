@@ -1278,6 +1278,7 @@ func _refresh_ui() -> void:
     lobby_back.visible = in_lobby and lobby_settings_open
     lobby_render_distance.visible = in_lobby and lobby_settings_open
     status_label.visible = not in_lobby
+    joystick_base.visible = not in_lobby and phase != Phase.DEAD
     speed_slider.visible = phase == Phase.TRAIN
     panto_button.visible = phase == Phase.TRAIN
     rope_button.visible = phase == Phase.TRAIN
