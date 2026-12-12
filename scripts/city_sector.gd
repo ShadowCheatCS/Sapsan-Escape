@@ -93,8 +93,8 @@ func _build_parked_traffic() -> void:
   car.name = "TrafficCar_%02d" % i
   car.set_script(load("res://scripts/city_traffic.gd"))
   car.position = Vector3(0, 0.1, 0)
-  car.speed = rng.randf_range(5.5, 9.0)
-  car.lane_radius = 72.0 + float(i) * 22.0
+  car.set("speed", rng.randf_range(5.5, 9.0))
+  car.set("lane_radius", 72.0 + float(i) * 22.0)
   var visual := packed.instantiate() as Node3D
   if visual != null:
    car.add_child(visual)
