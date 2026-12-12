@@ -1,5 +1,6 @@
 extends Node3D
-## Streamed urban district built from Kenney CC0 glTF models.
+## Streamed city sector: visible terrain, drivable roads and solid building footprints.
+const SIZE := 250.0
 const BUILDINGS := [
  "res://assets/city/building-a.glb","res://assets/city/building-c.glb",
  "res://assets/city/building-e.glb","res://assets/city/building-g.glb",
@@ -10,12 +11,10 @@ const BUILDINGS := [
  "res://assets/city/suburban-building-type-j.glb","res://assets/city/suburban-building-type-m.glb",
  "res://assets/city/suburban-building-type-p.glb","res://assets/city/suburban-building-type-s.glb"
 ]
-const ROADS := ["res://assets/roads/road-straight.glb","res://assets/roads/road-intersection.glb","res://assets/roads/road-crossroad.glb"]
 const CARS := ["res://assets/cars/sedan.glb","res://assets/cars/hatchback-sports.glb","res://assets/cars/suv.glb","res://assets/cars/taxi.glb","res://assets/cars/van.glb"]
 const TREES := ["res://assets/city/suburban-tree-large.glb","res://assets/city/suburban-tree-small.glb"]
 const STREET_PROPS := ["res://assets/roads/traffic-light.glb","res://assets/roads/electricity-pole.glb"]
 const PEOPLE := ["res://assets/people/character-a.glb","res://assets/people/character-c.glb","res://assets/people/character-e.glb","res://assets/people/character-g.glb","res://assets/people/character-i.glb","res://assets/people/character-k.glb","res://assets/people/character-m.glb","res://assets/people/character-o.glb"]
-const SIZE := 250.0
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -23,23 +22,77 @@ func _ready() -> void:
  var sx := int(bits[1]) if bits.size() > 1 else 0
  var sz := int(bits[2]) if bits.size() > 2 else 0
  rng.seed = int(sx * 73856093 + sz * 19349663 + 9176)
- _make_ground_collision()
+ _make_ground()
  _build_roads()
  _build_blocks()
  _build_parked_traffic()
  _build_street_props()
  _build_pedestrians()
 
-func _make_ground_collision() -> void:
+func _material(color: Color, roughness := 0.92) -> StandardMaterial3D:
+ var m := StandardMaterial3D.new()
+ m.albedo_color = color
+ m.roughness = roughness
+ return m
+
+func _make_ground() -> void:
+ # A visible, continuous terrain surface sits exactly on top of its matching collider.
+ var ground := MeshInstance3D.new()
+ ground.name = "VisibleGround"
+ var plane := PlaneMesh.new()
+ plane.size = Vector2(SIZE, SIZE)
+ ground.mesh = plane
+ ground.position.y = -0.015
+ ground.material_override = _material(Color(0.24, 0.27, 0.23))
+ ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ add_child(ground)
  var body := StaticBody3D.new()
- body.name = "SectorGroundCollision"
+ body.name = "GroundCollision"
  var shape := CollisionShape3D.new()
- var floor_shape := BoxShape3D.new()
- floor_shape.size = Vector3(SIZE, 0.5, SIZE)
- shape.shape = floor_shape
+ var box := BoxShape3D.new()
+ box.size = Vector3(SIZE, 0.5, SIZE)
+ shape.shape = box
  shape.position.y = -0.25
  body.add_child(shape)
  add_child(body)
+
+func _add_road_strip(pos: Vector3, size: Vector3) -> void:
+ var road := MeshInstance3D.new()
+ var mesh := BoxMesh.new()
+ mesh.size = size
+ road.mesh = mesh
+ road.position = pos
+ road.material_override = _material(Color(0.105, 0.115, 0.12), 0.98)
+ road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ add_child(road)
+ var body := StaticBody3D.new()
+ body.position = pos
+ var collision := CollisionShape3D.new()
+ var shape := BoxShape3D.new()
+ shape.size = Vector3(size.x, maxf(size.y, 0.4), size.z)
+ collision.shape = shape
+ body.add_child(collision)
+ add_child(body)
+
+func _build_roads() -> void:
+ # Broad asphalt avenues cross every sector and remain physically level with the ground.
+ _add_road_strip(Vector3(0, 0.025, 0), Vector3(SIZE, 0.12, 18.0))
+ _add_road_strip(Vector3(0, 0.03, 0), Vector3(18.0, 0.13, SIZE))
+ var line_mat := _material(Color(0.88, 0.82, 0.62))
+ for i in range(19):
+  var p := -112.0 + float(i) * 12.5
+  for axis in [0, 1]:
+   var mark := MeshInstance3D.new()
+   var mesh := BoxMesh.new()
+   mesh.size = Vector3(3.2, 0.025, 0.18) if axis == 0 else Vector3(0.18, 0.025, 3.2)
+   mark.mesh = mesh
+   mark.position = Vector3(p, 0.105, 0) if axis == 0 else Vector3(0, 0.11, p)
+   mark.material_override = line_mat
+   add_child(mark)
+ # Raised pavements and curbs on both sides of the main avenues.
+ for side in [-1.0, 1.0]:
+  _add_road_strip(Vector3(side * 12.0, 0.12, 0), Vector3(5.5, 0.24, SIZE))
+  _add_road_strip(Vector3(0, 0.12, side * 12.0), Vector3(SIZE, 0.24, 5.5))
 
 func _instance_model(path: String, parent: Node3D, at: Vector3, scale_value: Vector3 = Vector3.ONE, rotation_y: float = 0.0) -> Node3D:
  var packed := load(path) as PackedScene
@@ -55,18 +108,17 @@ func _instance_model(path: String, parent: Node3D, at: Vector3, scale_value: Vec
  model.rotation.y = rotation_y
  return model
 
-func _build_roads() -> void:
- # Main avenues form a connected cross at every streamed 250 m sector.
- for i in range(10):
-  var offset: float = -112.5 + float(i) * 25.0
-  _instance_model(ROADS[0], self, Vector3(offset, 0, 0), Vector3(2.5, 1, 2.5), 0.0)
-  _instance_model(ROADS[0], self, Vector3(0, 0, offset), Vector3(2.5, 1, 2.5), PI * 0.5)
- _instance_model(ROADS[2], self, Vector3.ZERO, Vector3(2.5, 1, 2.5))
- for side in [-1.0, 1.0]:
-  for i in range(4):
-   var offset: float = float(side) * (35.0 + float(i) * 48.0)
-   _instance_model(ROADS[1], self, Vector3(offset, 0, 0), Vector3(2.5, 1, 2.5), PI * 0.5)
-   _instance_model(ROADS[1], self, Vector3(0, 0, offset), Vector3(2.5, 1, 2.5))
+func _add_building_collision(at: Vector3, tall: bool, footprint: float) -> void:
+ # GLB meshes are render-only in Godot; add a matching solid footprint so players cannot walk through them.
+ var body := StaticBody3D.new()
+ body.name = "BuildingCollision"
+ body.position = at + Vector3(0, (25.0 if tall else 14.0) * 0.5, 0)
+ var collision := CollisionShape3D.new()
+ var shape := BoxShape3D.new()
+ shape.size = Vector3(footprint, 25.0 if tall else 14.0, footprint)
+ collision.shape = shape
+ body.add_child(collision)
+ add_child(body)
 
 func _build_blocks() -> void:
  for bx in [-1.0, 1.0]:
@@ -79,13 +131,14 @@ func _build_blocks() -> void:
     var tall: bool = asset.contains("skyscraper")
     var model_scale := rng.randf_range(7.0, 10.5) if tall else rng.randf_range(8.0, 12.0)
     _instance_model(asset, self, p, Vector3.ONE * model_scale, rng.randf_range(0, TAU))
+    _add_building_collision(p, tall, model_scale * 1.55)
    for n in range(2):
     var tree_path: String = TREES[rng.randi_range(0, TREES.size() - 1)]
     var p := center + Vector3(rng.randf_range(-32, 32), 0, rng.randf_range(-32, 32))
-    _instance_model(tree_path, self, p, Vector3.ONE * rng.randf_range(5.0, 8.0), rng.randf_range(0, TAU))
+    var tree_scale := rng.randf_range(5.0, 8.0)
+    _instance_model(tree_path, self, p, Vector3.ONE * tree_scale, rng.randf_range(0, TAU))
 
 func _build_parked_traffic() -> void:
- # Two moving traffic vehicles per sector; models are CC0 GLB assets.
  for i in range(2):
   var asset: String = CARS[rng.randi_range(0, CARS.size() - 1)]
   var packed := load(asset) as PackedScene
@@ -104,12 +157,9 @@ func _build_parked_traffic() -> void:
   add_child(car)
 
 func _build_street_props() -> void:
- # Licensed traffic signals and utility poles make intersections readable.
  for side in [-1.0, 1.0]:
-  var light := STREET_PROPS[0]
-  _instance_model(light, self, Vector3(side * 18.0, 0.0, side * 18.0), Vector3.ONE * 2.4, PI * 0.25)
-  var pole := STREET_PROPS[1]
-  _instance_model(pole, self, Vector3(side * 112.0, 0.0, side * 112.0), Vector3.ONE * 2.6, PI * 0.25)
+  _instance_model(STREET_PROPS[0], self, Vector3(side * 18.0, 0.0, side * 18.0), Vector3.ONE * 2.4, PI * 0.25)
+  _instance_model(STREET_PROPS[1], self, Vector3(side * 112.0, 0.0, side * 112.0), Vector3.ONE * 2.6, PI * 0.25)
 
 func _build_pedestrians() -> void:
  for i in range(3):
