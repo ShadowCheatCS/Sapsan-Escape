@@ -219,8 +219,8 @@ func _physics_process(delta: float) -> void:
         if tb_node.global_position.distance_to(player.global_position) < 1.35:
             _set_phase(Phase.DEAD)
     if look_delta.length() > 0.0:
-        yaw -= look_delta.x * 0.004
-        pitch = clampf(pitch - look_delta.y * 0.0026, -0.92, 0.78)
+        yaw -= look_delta.x * 0.006
+        pitch = clampf(pitch - look_delta.y * 0.0045, -0.62, 0.62)
         player.rotation.y = yaw
         camera.rotation.x = pitch
         look_delta = Vector2.ZERO
@@ -250,12 +250,15 @@ func _make_player() -> void:
         if character != null:
             character.name = "PlayerCharacter"
             character.scale = Vector3.ONE * 1.35
+            # The imported Kenney character faces the opposite local direction.
+            # Align its back with the follow camera so the camera never frames its face.
+            character.rotation.y = PI
             player.add_child(character)
 
     camera = Camera3D.new()
     camera.name = "ThirdPersonCamera"
-    camera.position = Vector3(0, 2.15, 5.4)
-    camera.rotation.x = -0.16
+    camera.position = Vector3(0, 2.35, 6.0)
+    camera.rotation.x = 0.16
     camera.current = true
     camera.fov = 72.0
     camera.near = 0.08
@@ -537,12 +540,21 @@ func _build_lobby_world() -> void:
     _label3d("САПСАН • ПОБЕГ ОТ ТБ", Vector3(-8, 3.2, -7.5), 0.7, Color(0.8, 0.92, 1))
 
 func _build_town() -> void:
-    # The legacy primitive-built town is retired. The OpenWorld node streams
-    # licensed GLB city sectors around the player while Phase.TOWN is active.
+    # The streamed city loads sector-by-sector. Keep a collision-safe spawn
+    # platform under the initial player position so physics never starts over void.
     guards.clear()
     door_pivots.clear()
     active_door = null
     building_serial = 0
+    var spawn_floor := StaticBody3D.new()
+    spawn_floor.name = "TownSpawnFloor"
+    spawn_floor.position = Vector3(16.0, -0.25, 32.0)
+    var spawn_shape := CollisionShape3D.new()
+    var spawn_box := BoxShape3D.new()
+    spawn_box.size = Vector3(48.0, 0.5, 48.0)
+    spawn_shape.shape = spawn_box
+    spawn_floor.add_child(spawn_shape)
+    world_root.add_child(spawn_floor)
     _label3d("ОТКРЫТЫЙ ГОРОД • 5 × 5 КМ", Vector3(-20, 2.4, -18), 0.42, Color(0.94, 0.97, 1.0))
 
 func _build_district_building(center: Vector3, wall_color: Color, wooden: bool, index: int) -> void:
@@ -1500,7 +1512,7 @@ func _update_hud() -> void:
         Phase.DEAD: status_label.text = "ТЫ ПРОИГРАЛ • Нажми рестарт"
     if phase == Phase.TOWN or phase == Phase.HOUSE: status_label.text += "   |   ДЕНЬГИ: %d ₽" % cash_rubles
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
     if phase == Phase.LOBBY:
         return
     if event is InputEventScreenTouch:
