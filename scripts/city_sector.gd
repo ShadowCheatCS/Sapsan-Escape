@@ -22,10 +22,22 @@ func _ready() -> void:
  var sx := int(bits[1]) if bits.size() > 1 else 0
  var sz := int(bits[2]) if bits.size() > 2 else 0
  rng.seed = int(sx * 73856093 + sz * 19349663 + 9176)
+ _make_ground_collision()
  _build_roads()
  _build_blocks()
  _build_parked_traffic()
  _build_pedestrians()
+
+func _make_ground_collision() -> void:
+ var body := StaticBody3D.new()
+ body.name = "SectorGroundCollision"
+ var shape := CollisionShape3D.new()
+ var floor_shape := BoxShape3D.new()
+ floor_shape.size = Vector3(SIZE, 0.5, SIZE)
+ shape.shape = floor_shape
+ shape.position.y = -0.25
+ body.add_child(shape)
+ add_child(body)
 
 func _instance_model(path: String, parent: Node3D, at: Vector3, scale_value: Vector3 = Vector3.ONE, rotation_y: float = 0.0) -> Node3D:
  var packed := load(path) as PackedScene
