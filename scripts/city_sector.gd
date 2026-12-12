@@ -1,0 +1,99 @@
+extends Node3D
+## Streamed urban district built from Kenney CC0 glTF models.
+const BUILDINGS := [
+ "res://assets/city/building-a.glb","res://assets/city/building-c.glb",
+ "res://assets/city/building-e.glb","res://assets/city/building-g.glb",
+ "res://assets/city/building-i.glb","res://assets/city/building-k.glb",
+ "res://assets/city/building-m.glb","res://assets/city/building-skyscraper-a.glb",
+ "res://assets/city/building-skyscraper-c.glb","res://assets/city/suburban-building-type-a.glb",
+ "res://assets/city/suburban-building-type-d.glb","res://assets/city/suburban-building-type-g.glb",
+ "res://assets/city/suburban-building-type-j.glb","res://assets/city/suburban-building-type-m.glb",
+ "res://assets/city/suburban-building-type-p.glb","res://assets/city/suburban-building-type-s.glb"
+]
+const ROADS := ["res://assets/roads/road-straight.glb","res://assets/roads/road-intersection.glb","res://assets/roads/road-crossroad.glb"]
+const CARS := ["res://assets/cars/sedan.glb","res://assets/cars/hatchback-sports.glb","res://assets/cars/suv.glb","res://assets/cars/taxi.glb","res://assets/cars/van.glb"]
+const TREES := ["res://assets/city/suburban-tree-large.glb","res://assets/city/suburban-tree-small.glb"]
+const PEOPLE := ["res://assets/people/character-a.glb","res://assets/people/character-c.glb","res://assets/people/character-e.glb","res://assets/people/character-g.glb","res://assets/people/character-i.glb","res://assets/people/character-k.glb","res://assets/people/character-m.glb","res://assets/people/character-o.glb"]
+const SIZE := 250.0
+var rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+ var bits := name.split("_")
+ var sx := int(bits[1]) if bits.size() > 1 else 0
+ var sz := int(bits[2]) if bits.size() > 2 else 0
+ rng.seed = int(sx * 73856093 + sz * 19349663 + 9176)
+ _build_roads()
+ _build_blocks()
+ _build_parked_traffic()
+ _build_pedestrians()
+
+func _instance_model(path: String, parent: Node3D, at: Vector3, scale_value: Vector3 = Vector3.ONE, rotation_y: float = 0.0) -> Node3D:
+ var packed := load(path) as PackedScene
+ if packed == null:
+  push_warning("Missing city asset: " + path)
+  return null
+ var model := packed.instantiate() as Node3D
+ if model == null:
+  return null
+ parent.add_child(model)
+ model.position = at
+ model.scale = scale_value
+ model.rotation.y = rotation_y
+ return model
+
+func _build_roads() -> void:
+ # Main avenues form a connected cross at every streamed 250 m sector.
+ for i in range(10):
+  var offset := -112.5 + float(i) * 25.0
+  _instance_model(ROADS[0], self, Vector3(offset, 0, 0), Vector3(2.5, 1, 2.5), 0.0)
+  _instance_model(ROADS[0], self, Vector3(0, 0, offset), Vector3(2.5, 1, 2.5), PI * 0.5)
+ _instance_model(ROADS[2], self, Vector3.ZERO, Vector3(2.5, 1, 2.5))
+ for side in [-1.0, 1.0]:
+  for i in range(4):
+   var offset := side * (35.0 + float(i) * 48.0)
+   _instance_model(ROADS[1], self, Vector3(offset, 0, 0), Vector3(2.5, 1, 2.5), PI * 0.5)
+   _instance_model(ROADS[1], self, Vector3(0, 0, offset), Vector3(2.5, 1, 2.5))
+
+func _build_blocks() -> void:
+ for bx in [-1.0, 1.0]:
+  for bz in [-1.0, 1.0]:
+   var center := Vector3(bx * 68.0, 0, bz * 68.0)
+   var count := rng.randi_range(2, 4)
+   for n in range(count):
+    var asset := BUILDINGS[rng.randi_range(0, BUILDINGS.size() - 1)]
+    var p := center + Vector3(rng.randf_range(-22, 22), 0, rng.randf_range(-22, 22))
+    var tall := asset.contains("skyscraper")
+    var model_scale := rng.randf_range(7.0, 10.5) if tall else rng.randf_range(8.0, 12.0)
+    _instance_model(asset, self, p, Vector3.ONE * model_scale, rng.randf_range(0, TAU))
+   for n in range(3):
+    var tree_path := TREES[rng.randi_range(0, TREES.size() - 1)]
+    var p := center + Vector3(rng.randf_range(-32, 32), 0, rng.randf_range(-32, 32))
+    _instance_model(tree_path, self, p, Vector3.ONE * rng.randf_range(5.0, 8.0), rng.randf_range(0, TAU))
+
+func _build_parked_traffic() -> void:
+ for i in range(8):
+  var asset := CARS[rng.randi_range(0, CARS.size() - 1)]
+  var side := -1.0 if i % 2 == 0 else 1.0
+  var z := -105.0 + float(i) * 29.0
+  _instance_model(asset, self, Vector3(side * rng.randf_range(12.0, 18.0), 0, z), Vector3.ONE * 3.0, PI if side > 0 else 0.0)
+
+func _build_pedestrians() -> void:
+ for i in range(5):
+  var actor := CharacterBody3D.new()
+  actor.name = "Pedestrian_%02d" % i
+  var collider := CollisionShape3D.new()
+  var capsule := CapsuleShape3D.new()
+  capsule.radius = 0.28
+  capsule.height = 1.7
+  collider.shape = capsule
+  collider.position.y = 0.85
+  actor.add_child(collider)
+  var visual := load(PEOPLE[rng.randi_range(0, PEOPLE.size() - 1)]) as PackedScene
+  if visual != null:
+   var character := visual.instantiate() as Node3D
+   if character != null:
+    actor.add_child(character)
+    character.scale = Vector3.ONE * 1.35
+  add_child(actor)
+  actor.position = Vector3(rng.randf_range(-100, 100), 0, rng.randf_range(-100, 100))
+  actor.set_meta("walk_target", actor.position + Vector3(rng.randf_range(-25, 25), 0, rng.randf_range(-25, 25)))
