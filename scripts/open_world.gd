@@ -74,9 +74,9 @@ func _create_sector(coord: Vector2i) -> void:
             return
     node.name = "Sector_%02d_%02d" % [coord.x, coord.y]
     node.position = Vector3(
-        coord.x * SECTOR_SIZE - WORLD_SIZE * 0.5,
+        coord.x * SECTOR_SIZE - WORLD_SIZE * 0.5 + SECTOR_SIZE * 0.5,
         0.0,
-        coord.y * SECTOR_SIZE - WORLD_SIZE * 0.5
+        coord.y * SECTOR_SIZE - WORLD_SIZE * 0.5 + SECTOR_SIZE * 0.5
     )
     sector_root.add_child(node)
     sectors[coord] = node
