@@ -55,6 +55,16 @@ jobs:
           curl -fL --retry 3 'https://cdn.mint.gg/owned-artifacts/ff0415dd4daed83c82b98df130deada3e2c23ce7d24c073e9042e19297e1e922' -o assets/trains/blue-metro-train-car.glb
           curl -fL --retry 3 'https://cdn.mint.gg/owned-artifacts/0ec227d27280bff6b7b6cea55f5aab33628070f702b34100750580d1d4816606' -o assets/trains/red-steam-locomotive.glb
           test $(find assets/trains -name '*.glb' -size +100k | wc -l) -eq 6
+      - name: Download CC0 city, vehicle and pedestrian models
+        run: |
+          mkdir -p assets/city assets/roads assets/cars assets/people
+          base='https://raw.githubusercontent.com/Hidencod/tge-assets/main/packs'
+          for f in building-a building-c building-e building-g building-i building-k building-m building-skyscraper-a building-skyscraper-c; do curl -fL --retry 3 "$base/city-kit-commercial/$f.glb" -o "assets/city/$f.glb"; done
+          for f in building-type-a building-type-d building-type-g building-type-j building-type-m building-type-p building-type-s tree-large tree-small; do curl -fL --retry 3 "$base/city-kit-suburban/$f.glb" -o "assets/city/suburban-$f.glb"; done
+          for f in road-straight road-intersection road-crossroad road-side light-square dumpster road-sign-stop; do curl -fL --retry 3 "$base/city-kit-roads/$f.glb" -o "assets/roads/$f.glb"; done
+          for f in sedan hatchback-sports suv police taxi van; do curl -fL --retry 3 "$base/car-kit/$f.glb" -o "assets/cars/$f.glb"; done
+          for f in character-a character-c character-e character-g character-i character-k character-m character-o; do curl -fL --retry 3 "$base/blocky-characters/$f.glb" -o "assets/people/$f.glb"; done
+          test $(find assets -name '*.glb' -size +10k | wc -l) -ge 35
       - name: Validate Godot project
         run: |
           set -o pipefail
